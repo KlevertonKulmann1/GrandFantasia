@@ -447,7 +447,7 @@ a9b50620b05150840aba520ee9ca81ba2d241b80|UI/title1.dds
 154c7cef3def8153f73a499172c78cd394c434dd|UI/uiobj01.dds
 7e800eea905e3a90b34e3ca8e13144db9dd3fd81|UI/uiobj02.dds
 3fbd912d86d8e2e6666ebf547286b9ab5f07be58|UI/uiobj03.dds
-217156f87df19881190001f78cfc11227047c48c|UI/uiobj04.dds
+d4ddbf6f332f27c8c3408809f1625f240d8ed7c3|UI/uiobj04.dds
 4e3eb811a821d0ad9be7bd0e70d66bdc8fa2e794|UI/uiobj05.dds
 8a5eac1538095083f413b08b3b0c90ac48d9b15d|UI/uiobj06.dds
 62e9afb1240e8862eff817620a2481d579bbad54|UI/uiobj07.dds
@@ -521,7 +521,7 @@ e6ec58b83525bde2d83f02b38a6976a44e9236a4|data/Translate/T_PointAbility.ini
 f7dd6ac769de5170e2d57f8fb603478d34b17272|data/Translate/T_RecommendEvents.ini
 f8ef4024725376dccd3aa999f885ff01531fcb3a|data/Translate/T_RideCombo.ini
 4fcbf85b352c6e9328492b994a094755e1d4f920|data/Translate/T_Spell.ini
-a6eb21eb14621ccdac5724384d99a4e9ecfc2a77|data/Translate/T_TextIndex.ini
+6dafa803929f75d571c70c78ee5b867ba8112e57|data/Translate/T_TextIndex.ini
 a1e252f820571f3b9fe710e0ab3f53ad9723fb23|data/Translate/T_Title.ini
 8e4c5c4a0f5fb12e7e45e10381dabdac85bfbdd9|data/Translate/T_VIP.ini
 4cdc6889b926e6120fb3b58f8ecdc88000d6aee7|data/db/T_Achievement.ini
