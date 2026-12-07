@@ -14,9 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Generate launcher_manifest.txt
+        env:
+          VERSION_PREFIX: "1.0"
         run: |
+          REV=$(git rev-list --first-parent --count HEAD --grep='\[skip ci\]' --invert-grep)
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          BODY_FILE=$(mktemp)
           git ls-files -s | awk -F'\t' '{
             split($1, a, " ");
             sha = a[2];
@@ -24,7 +31,17 @@ jobs:
             lower = tolower(path);
             if (lower ~ /^\.github\// || lower ~ /^launcher_src\// || lower == ".gitignore" || lower == "readme.md" || lower == "launcher_version.txt" || lower == "launcher_manifest.txt") next;
             print sha "|" path;
-          }' > launcher_manifest.txt
+          }' > "$BODY_FILE"
+          FILE_COUNT=$(wc -l < "$BODY_FILE" | tr -d ' ')
+          MANIFEST_SHA=$(sha256sum "$BODY_FILE" | awk '{print substr($1, 1, 12)}')
+          {
+            echo "#VERSION=v${VERSION_PREFIX}.${REV}"
+            echo "#COMMIT=${SHORT_SHA}"
+            echo "#MANIFEST_SHA=${MANIFEST_SHA}"
+            echo "#FILES=${FILE_COUNT}"
+            cat "$BODY_FILE"
+          } > launcher_manifest.txt
+          rm -f "$BODY_FILE"
 
       - name: Commit manifest if changed
         run: |

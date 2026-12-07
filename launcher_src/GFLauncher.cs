@@ -20,8 +20,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Grand Fantasia Celestia")]
 [assembly: AssemblyProduct("GFLauncher")]
 [assembly: AssemblyCopyright("Copyright © 2026 Grand Fantasia Celestia")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace GFLauncher
 {
@@ -75,10 +75,24 @@ namespace GFLauncher
         private Image imgClose;
         private Image imgCloseHover;
 
+        private const int SyncChecking = 0;
+        private const int SyncUpToDate = 1;
+        private const int SyncUpdating = 2;
+        private const int SyncOffline = 3;
+
         private bool readyToLaunch = false;
         private int progress = 0;
         private string statusText = "Conectando ao servidor de atualizações...";
         private string activeBranch = "master";
+
+        private string localVersion = "";
+        private string remoteVersion = "";
+        private string localCommitShort = "";
+        private string remoteCommitShort = "";
+        private string localManifestSha = "";
+        private string remoteManifestSha = "";
+        private int totalTrackedFiles = 0;
+        private int syncState = SyncChecking;
 
         private bool hoverStart = false;
         private bool hoverVerify = false;
@@ -113,6 +127,7 @@ namespace GFLauncher
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             LoadAssets();
+            LoadLocalVersionState();
 
             animTimer = new Timer();
             animTimer.Interval = 16;
@@ -280,12 +295,30 @@ namespace GFLauncher
 
             using (var titleFont = new Font("Segoe UI", 14f, FontStyle.Bold))
             using (var bodyFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            using (var verFont = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+            using (var syncFont = new Font("Segoe UI", 8f, FontStyle.Regular))
             using (var goldBrush = new SolidBrush(Color.FromArgb(255, 245, 210, 125)))
             using (var textBrush = new SolidBrush(Color.FromArgb(240, 226, 232, 240)))
+            using (var verBgBrush = new SolidBrush(Color.FromArgb(185, 10, 15, 28)))
+            using (var verBorderPen = new Pen(Color.FromArgb(95, 245, 210, 125), 1f))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near })
             {
                 g.DrawString("Bem-vindo a Celestia", titleFont, goldBrush, new RectangleF(285, 175, 456, 32), sf);
-                g.DrawString(statusText, bodyFont, textBrush, new RectangleF(300, 220, 426, 140), sf);
+                g.DrawString(statusText, bodyFont, textBrush, new RectangleF(302, 214, 422, 106), sf);
+
+                var verRect = new Rectangle(328, 324, 372, 44);
+                g.FillRectangle(verBgBrush, verRect);
+                g.DrawRectangle(verBorderPen, verRect);
+
+                string verLine = BuildVersionHeaderText();
+                string syncLine = BuildSyncBadgeText();
+                Color syncColor = GetSyncBadgeColor();
+
+                using (var syncBrush = new SolidBrush(syncColor))
+                {
+                    g.DrawString(verLine, verFont, goldBrush, new RectangleF(verRect.X + 8, verRect.Y + 4, verRect.Width - 16, 18), sf);
+                    g.DrawString(syncLine, syncFont, syncBrush, new RectangleF(verRect.X + 8, verRect.Y + 23, verRect.Width - 16, 18), sf);
+                }
             }
 
             // 2. Botoes laterais (atras da moldura launcher.png, deslizando para fora no hover)
@@ -419,14 +452,163 @@ namespace GFLauncher
             Invalidate();
         }
 
+        private void SetVersionState(string locVer, string remVer, string locCommit, string remCommit, string locManifest, string remManifest, int filesCount, int state)
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(delegate { SetVersionState(locVer, remVer, locCommit, remCommit, locManifest, remManifest, filesCount, state); }));
+                return;
+            }
+            localVersion = locVer ?? "";
+            remoteVersion = remVer ?? "";
+            localCommitShort = locCommit ?? "";
+            remoteCommitShort = remCommit ?? "";
+            localManifestSha = locManifest ?? "";
+            remoteManifestSha = remManifest ?? "";
+            totalTrackedFiles = filesCount;
+            syncState = state;
+            Invalidate();
+        }
+
+        private string BuildVersionHeaderText()
+        {
+            string locLabel = string.IsNullOrEmpty(localVersion)
+                ? (string.IsNullOrEmpty(localCommitShort) ? "Não verificado" : "Legado #" + localCommitShort)
+                : localVersion;
+
+            if (syncState == SyncUpToDate)
+            {
+                string ver = string.IsNullOrEmpty(localVersion) ? remoteVersion : localVersion;
+                string commitTag = !string.IsNullOrEmpty(remoteCommitShort) ? remoteCommitShort : localCommitShort;
+                if (!string.IsNullOrEmpty(commitTag))
+                {
+                    return string.Format("Versão: {0} (#{1})", ver, commitTag);
+                }
+                return "Versão: " + ver;
+            }
+
+            if (syncState == SyncUpdating)
+            {
+                string remLabel = string.IsNullOrEmpty(remoteVersion)
+                    ? (string.IsNullOrEmpty(remoteCommitShort) ? "..." : "#" + remoteCommitShort)
+                    : remoteVersion;
+                return string.Format("Local: {0}  ->  Servidor: {1}", locLabel, remLabel);
+            }
+
+            if (syncState == SyncOffline)
+            {
+                return string.Format("Versão local: {0} (Offline)", locLabel);
+            }
+
+            return "Versão local: " + locLabel;
+        }
+
+        private string BuildSyncBadgeText()
+        {
+            if (syncState == SyncUpToDate)
+            {
+                if (totalTrackedFiles > 0)
+                {
+                    return string.Format("● Arquivos pareados e atualizados ({0} arquivos)", totalTrackedFiles);
+                }
+                return "● Arquivos pareados e atualizados";
+            }
+            if (syncState == SyncUpdating)
+            {
+                return "● Sincronizando e pareando arquivos...";
+            }
+            if (syncState == SyncOffline)
+            {
+                return "● Modo offline (sem verificação remota)";
+            }
+            return "● Verificando pareamento de arquivos...";
+        }
+
+        private Color GetSyncBadgeColor()
+        {
+            if (syncState == SyncUpToDate) return Color.FromArgb(255, 74, 222, 128);
+            if (syncState == SyncUpdating) return Color.FromArgb(255, 251, 191, 36);
+            return Color.FromArgb(220, 148, 163, 184);
+        }
+
+        private void LoadLocalVersionState()
+        {
+            string verFile = Path.Combine(baseDir, "launcher_version.txt");
+            string sha;
+            string ver;
+            string cShort;
+            string mSha;
+            int filesCount;
+            ReadVersionFile(verFile, out sha, out ver, out cShort, out mSha, out filesCount);
+            localVersion = ver;
+            localCommitShort = !string.IsNullOrEmpty(cShort) ? cShort : (sha.Length >= 7 ? sha.Substring(0, 7) : sha);
+            localManifestSha = mSha;
+            totalTrackedFiles = filesCount;
+        }
+
+        private static void ReadVersionFile(string verFile, out string commitSha, out string version, out string commitShort, out string manifestSha, out int filesCount)
+        {
+            commitSha = "";
+            version = "";
+            commitShort = "";
+            manifestSha = "";
+            filesCount = 0;
+            if (!File.Exists(verFile)) return;
+
+            string[] lines = File.ReadAllLines(verFile, Encoding.UTF8);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string ln = lines[i].Trim();
+                if (string.IsNullOrEmpty(ln)) continue;
+
+                int eq = ln.IndexOf('=');
+                if (eq > 0)
+                {
+                    string key = ln.Substring(0, eq).Trim().ToLowerInvariant();
+                    string val = ln.Substring(eq + 1).Trim();
+                    if (key == "commit") commitSha = val;
+                    else if (key == "version") version = val;
+                    else if (key == "commit_short") commitShort = val;
+                    else if (key == "manifest_sha") manifestSha = val;
+                    else if (key == "files")
+                    {
+                        int parsed;
+                        if (int.TryParse(val, out parsed)) filesCount = parsed;
+                    }
+                }
+                else if (string.IsNullOrEmpty(commitSha) && Regex.IsMatch(ln, "^[0-9a-fA-F]{40}$"))
+                {
+                    commitSha = ln;
+                }
+            }
+        }
+
+        private static void WriteVersionFile(string verFile, string commitSha, string version, string commitShort, string manifestSha, int filesCount)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("commit=" + (commitSha ?? ""));
+            sb.AppendLine("version=" + (version ?? ""));
+            sb.AppendLine("commit_short=" + (commitShort ?? ""));
+            sb.AppendLine("manifest_sha=" + (manifestSha ?? ""));
+            sb.AppendLine("files=" + filesCount);
+            sb.AppendLine("updated_at=" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+            File.WriteAllText(verFile, sb.ToString(), Encoding.UTF8);
+        }
+
         private static string ComputeGitBlobSha(string filePath)
         {
-            byte[] data = File.ReadAllBytes(filePath);
-            byte[] header = Encoding.ASCII.GetBytes("blob " + data.Length + "\0");
+            using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536))
             using (var sha1 = new SHA1Managed())
             {
+                byte[] header = Encoding.ASCII.GetBytes("blob " + fs.Length + "\0");
                 sha1.TransformBlock(header, 0, header.Length, null, 0);
-                sha1.TransformFinalBlock(data, 0, data.Length);
+                byte[] buf = new byte[65536];
+                int read;
+                while ((read = fs.Read(buf, 0, buf.Length)) > 0)
+                {
+                    sha1.TransformBlock(buf, 0, read, null, 0);
+                }
+                sha1.TransformFinalBlock(new byte[0], 0, 0);
                 var sb = new StringBuilder(40);
                 foreach (byte b in sha1.Hash) sb.Append(b.ToString("x2"));
                 return sb.ToString();
@@ -443,6 +625,12 @@ namespace GFLauncher
             return true;
         }
 
+        private sealed class ManifestEntry
+        {
+            public string Sha;
+            public string Path;
+        }
+
         private void CheckForUpdatesAsync(bool forceFull)
         {
             SetReady(false);
@@ -450,6 +638,16 @@ namespace GFLauncher
 
             Task.Run(delegate
             {
+                string verFile = Path.Combine(baseDir, "launcher_version.txt");
+                string curSha;
+                string curVer;
+                string curCShort;
+                string curMSha;
+                int curFiles;
+                ReadVersionFile(verFile, out curSha, out curVer, out curCShort, out curMSha, out curFiles);
+                string curShort = !string.IsNullOrEmpty(curCShort) ? curCShort : (curSha.Length >= 7 ? curSha.Substring(0, 7) : curSha);
+                SetVersionState(curVer, "", curShort, "", curMSha, "", curFiles, SyncChecking);
+
                 try
                 {
                     using (var wc = new WebClient())
@@ -472,17 +670,18 @@ namespace GFLauncher
 
                         if (string.IsNullOrEmpty(remoteSha))
                         {
+                            SetVersionState(curVer, "", curShort, "", curMSha, "", curFiles, SyncOffline);
                             SetStatus("Modo offline: não foi possível consultar atualizações.\nVocê ainda pode clicar em INICIAR.", 100);
                             SetReady(true);
                             return;
                         }
 
-                        string verFile = Path.Combine(baseDir, "launcher_version.txt");
-                        string localSha = File.Exists(verFile) ? File.ReadAllText(verFile).Trim() : "";
+                        string rShort = remoteSha.Length >= 7 ? remoteSha.Substring(0, 7) : remoteSha;
 
-                        if (!forceFull && string.Equals(localSha, remoteSha, StringComparison.OrdinalIgnoreCase))
+                        if (!forceFull && string.Equals(curSha, remoteSha, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(curVer))
                         {
-                            SetStatus("Tudo atualizado! Clique em INICIAR para jogar.\nServidor conectado via Celestia Launcher.", 100);
+                            SetVersionState(curVer, curVer, curShort, curShort, curMSha, curMSha, curFiles, SyncUpToDate);
+                            SetStatus("Tudo atualizado! Clique em INICIAR para jogar.\nTodos os arquivos do cliente estão pareados.", 100);
                             SetReady(true);
                             return;
                         }
@@ -491,65 +690,111 @@ namespace GFLauncher
                         string manifestUrl = string.Format("https://raw.githubusercontent.com/{0}/{1}/{2}/launcher_manifest.txt?t={3}", RepoOwner, RepoName, activeBranch, DateTime.UtcNow.Ticks);
                         string manifestText = wc.DownloadString(manifestUrl);
 
-                        var filesToDownload = new List<string>();
+                        string rVer = "";
+                        string rCommit = rShort;
+                        string rMSha = "";
                         string remoteLauncherSha = null;
+                        var manifestFiles = new List<ManifestEntry>();
                         string[] lines = manifestText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
                         for (int idx = 0; idx < lines.Length; idx++)
                         {
-                            string line = lines[idx];
-                            int sep = line.IndexOf('|');
-                            if (sep <= 0) continue;
-                            string expectedSha = line.Substring(0, sep).Trim();
-                            string rel = line.Substring(sep + 1).Trim();
-
-                            if (rel.Equals("GFLauncher.exe", StringComparison.OrdinalIgnoreCase))
+                            string line = lines[idx].Trim();
+                            if (line.StartsWith("#"))
                             {
-                                remoteLauncherSha = expectedSha;
+                                int eq = line.IndexOf('=');
+                                if (eq > 1)
+                                {
+                                    string metaKey = line.Substring(1, eq - 1).Trim().ToUpperInvariant();
+                                    string metaVal = line.Substring(eq + 1).Trim();
+                                    if (metaKey == "VERSION") rVer = metaVal;
+                                    else if (metaKey == "COMMIT" && !string.IsNullOrEmpty(metaVal)) rCommit = metaVal;
+                                    else if (metaKey == "MANIFEST_SHA") rMSha = metaVal;
+                                }
                                 continue;
                             }
-                            if (!ShouldDownload(rel)) continue;
 
-                            string dest = Path.Combine(baseDir, rel.Replace('/', Path.DirectorySeparatorChar));
-                            if (rel.Equals("client.ini", StringComparison.OrdinalIgnoreCase) && File.Exists(dest))
+                            int sep = line.IndexOf('|');
+                            if (sep <= 0) continue;
+                            var entry = new ManifestEntry();
+                            entry.Sha = line.Substring(0, sep).Trim();
+                            entry.Path = line.Substring(sep + 1).Trim();
+
+                            if (entry.Path.Equals("GFLauncher.exe", StringComparison.OrdinalIgnoreCase))
+                            {
+                                remoteLauncherSha = entry.Sha;
+                                continue;
+                            }
+                            if (!ShouldDownload(entry.Path)) continue;
+                            manifestFiles.Add(entry);
+                        }
+
+                        if (string.IsNullOrEmpty(rVer))
+                        {
+                            rVer = "#" + rCommit;
+                        }
+
+                        bool versionNeedsSync = !string.Equals(curSha, remoteSha, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(curVer);
+                        SetVersionState(curVer, rVer, curShort, rCommit, curMSha, rMSha, manifestFiles.Count, versionNeedsSync ? SyncUpdating : SyncChecking);
+
+                        var filesToDownload = new List<ManifestEntry>();
+                        for (int idx = 0; idx < manifestFiles.Count; idx++)
+                        {
+                            ManifestEntry entry = manifestFiles[idx];
+                            string dest = Path.Combine(baseDir, entry.Path.Replace('/', Path.DirectorySeparatorChar));
+                            if (entry.Path.Equals("client.ini", StringComparison.OrdinalIgnoreCase) && File.Exists(dest))
                                 continue;
 
                             if (!File.Exists(dest))
                             {
-                                filesToDownload.Add(rel);
+                                filesToDownload.Add(entry);
                             }
                             else
                             {
                                 if (idx % 25 == 0)
                                 {
-                                    int chkPct = 25 + (int)(10.0 * idx / Math.Max(1, lines.Length));
-                                    SetStatus("Verificando integridade dos arquivos...", chkPct);
+                                    int chkPct = 25 + (int)(10.0 * idx / Math.Max(1, manifestFiles.Count));
+                                    SetStatus(string.Format("Verificando integridade ({0}/{1})...", idx + 1, manifestFiles.Count), chkPct);
                                 }
-                                string curSha = ComputeGitBlobSha(dest);
-                                if (!string.Equals(curSha, expectedSha, StringComparison.OrdinalIgnoreCase))
+                                string curFileSha = ComputeGitBlobSha(dest);
+                                if (!string.Equals(curFileSha, entry.Sha, StringComparison.OrdinalIgnoreCase))
                                 {
-                                    filesToDownload.Add(rel);
+                                    filesToDownload.Add(entry);
                                 }
                             }
                         }
 
                         int total = filesToDownload.Count;
+                        if (total > 0)
+                        {
+                            SetVersionState(curVer, rVer, curShort, rCommit, curMSha, rMSha, manifestFiles.Count, SyncUpdating);
+                        }
+
                         for (int i = 0; i < total; i++)
                         {
-                            string rel = filesToDownload[i];
-                            string dest = Path.Combine(baseDir, rel.Replace('/', Path.DirectorySeparatorChar));
+                            ManifestEntry entry = filesToDownload[i];
+                            string dest = Path.Combine(baseDir, entry.Path.Replace('/', Path.DirectorySeparatorChar));
+                            string tmpDest = dest + ".gf_tmp";
 
                             int pct = 35 + (int)(60.0 * (i + 1) / Math.Max(1, total));
-                            SetStatus(string.Format("Baixando ({0}/{1}): {2}", i + 1, total, rel), pct);
+                            SetStatus(string.Format("Baixando ({0}/{1}): {2}", i + 1, total, entry.Path), pct);
 
                             string dir = Path.GetDirectoryName(dest);
                             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-                            string url = string.Format("https://raw.githubusercontent.com/{0}/{1}/{2}/{3}", RepoOwner, RepoName, activeBranch, Uri.EscapeUriString(rel));
-                            wc.DownloadFile(url, dest);
-                        }
+                            string url = string.Format("https://raw.githubusercontent.com/{0}/{1}/{2}/{3}?t={4}", RepoOwner, RepoName, activeBranch, Uri.EscapeUriString(entry.Path), DateTime.UtcNow.Ticks);
+                            wc.DownloadFile(url, tmpDest);
 
-                        File.WriteAllText(verFile, remoteSha);
+                            string dlSha = ComputeGitBlobSha(tmpDest);
+                            if (!string.Equals(dlSha, entry.Sha, StringComparison.OrdinalIgnoreCase))
+                            {
+                                try { File.Delete(tmpDest); } catch { }
+                                throw new InvalidDataException("Hash inválido ao baixar " + entry.Path);
+                            }
+
+                            if (File.Exists(dest)) File.Delete(dest);
+                            File.Move(tmpDest, dest);
+                        }
 
                         if (!string.IsNullOrEmpty(remoteLauncherSha))
                         {
@@ -561,8 +806,10 @@ namespace GFLauncher
                                 string newExe = Path.Combine(baseDir, "GFLauncher.exe.new");
                                 string exeUrl = string.Format("https://raw.githubusercontent.com/{0}/{1}/{2}/GFLauncher.exe?t={3}", RepoOwner, RepoName, activeBranch, DateTime.UtcNow.Ticks);
                                 wc.DownloadFile(exeUrl, newExe);
-                                if (File.Exists(newExe) && new FileInfo(newExe).Length > 100000)
+                                string newExeSha = File.Exists(newExe) ? ComputeGitBlobSha(newExe) : "";
+                                if (File.Exists(newExe) && new FileInfo(newExe).Length > 100000 && string.Equals(newExeSha, remoteLauncherSha, StringComparison.OrdinalIgnoreCase))
                                 {
+                                    WriteVersionFile(verFile, remoteSha, rVer, rCommit, rMSha, manifestFiles.Count);
                                     var psi = new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 2 > nul & move /y \"GFLauncher.exe.new\" \"GFLauncher.exe\" & start \"\" \"GFLauncher.exe\"");
                                     psi.WorkingDirectory = baseDir;
                                     psi.CreateNoWindow = true;
@@ -571,15 +818,26 @@ namespace GFLauncher
                                     BeginInvoke(new Action(delegate { Application.Exit(); }));
                                     return;
                                 }
+                                try { File.Delete(newExe); } catch { }
                             }
                         }
 
-                        SetStatus("Atualização concluída! Pronto para jogar.\nTodos os arquivos estão sincronizados.", 100);
+                        WriteVersionFile(verFile, remoteSha, rVer, rCommit, rMSha, manifestFiles.Count);
+                        SetVersionState(rVer, rVer, rCommit, rCommit, rMSha, rMSha, manifestFiles.Count, SyncUpToDate);
+                        if (total > 0)
+                        {
+                            SetStatus(string.Format("Atualização concluída! ({0} arquivo(s) atualizado(s))\nPronto para jogar — cliente {1} pareado.", total, rVer), 100);
+                        }
+                        else
+                        {
+                            SetStatus(string.Format("Verificação concluída! ({0} arquivos íntegros)\nPronto para jogar — cliente {1} pareado.", manifestFiles.Count, rVer), 100);
+                        }
                         SetReady(true);
                     }
                 }
                 catch (Exception ex)
                 {
+                    SetVersionState(curVer, remoteVersion, curShort, remoteCommitShort, curMSha, remoteManifestSha, curFiles, SyncOffline);
                     SetStatus("Modo offline: " + ex.Message + "\nVocê ainda pode clicar em INICIAR.", 100);
                     SetReady(true);
                 }
