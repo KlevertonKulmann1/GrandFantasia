@@ -1,3 +1,7 @@
+#VERSION=v1.0.39
+#COMMIT=6916762
+#MANIFEST_SHA=dc10463a1690
+#FILES=586
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
 f686275df70842b14f3e77eab636223a4f688196|ALAudio_old.dll
@@ -5,7 +9,7 @@ b0e166e2f39abdab4d6784746d3eb586fdb986b2|Bloom.bin
 bec7bb496c0b8cfe4bf7688151aca13af540086e|CrashRpt.dll
 b856acf360fc7730bd67bb0876e22176471d27c9|DSETUP.dll
 b9737842ec2171d21e76bac34ddfe0ff34589caf|Font.ini
-9eb6b4824b634e6f8edfa763c028f303e62ac700|GFLauncher.exe
+d72eaa1149e0fcfd2df3112137e6253afdafbc96|GFLauncher.exe
 b1ddd8aaf73a337cbe7475972441ac56a0ced71a|GameDataFileList.txt
 cf782a5c04448987c9e6135f293fcb025e88ccc0|GrandFantasia.exe
 6c10defc720bc23606b49fc1667fedb7bf8c7590|Locate.ini
