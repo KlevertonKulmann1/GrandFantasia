@@ -1,6 +1,6 @@
-#VERSION=v1.0.41
-#COMMIT=5ba54bc
-#MANIFEST_SHA=cba5abd58712
+#VERSION=v1.0.42
+#COMMIT=6027dc2
+#MANIFEST_SHA=83059a2036dc
 #FILES=592
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -11,7 +11,7 @@ b856acf360fc7730bd67bb0876e22176471d27c9|DSETUP.dll
 b9737842ec2171d21e76bac34ddfe0ff34589caf|Font.ini
 d72eaa1149e0fcfd2df3112137e6253afdafbc96|GFLauncher.exe
 b1ddd8aaf73a337cbe7475972441ac56a0ced71a|GameDataFileList.txt
-cf782a5c04448987c9e6135f293fcb025e88ccc0|GrandFantasia.exe
+e0b219409ff14378c3248fe2a6f4692ef8654ffc|GrandFantasia.exe
 6c10defc720bc23606b49fc1667fedb7bf8c7590|Locate.ini
 7aeb6f2f50ab1b956ebdf6ddced0bdd3fc9f5cf4|LuncherMod.ini
 cbcd7af8e0e0037bc5c88f8ccd5a819e694b0624|Microsoft.VC80.CRT/Microsoft.VC80.CRT.manifest
@@ -426,11 +426,11 @@ ef4ea0d14512fd86640e9b7261a9d697b63e9953|UI/easyfun_log.dds
 c68dd0d34dfd16420e85f56f55aebbe05eefa85e|UI/login02.dds
 ca6062bc6de254a81a01f07df00f9ec70077e83b|UI/main.dds
 ca7affae72193d5eb2b193332ecb880f50f585c9|UI/map/S335S.dds
-7183ff336995d8e767908ce964d06c48e558bb92|UI/map/S335m.dds
-e8d4b2acc9aac4635a5c28f17d683921a63ed392|UI/map/S338m.dds
+cd93e0205567bc81cae024dccddf3875ad387f37|UI/map/S335m.dds
+3df97c1d20377ccc754d9022dcd62c2b2a97cbdc|UI/map/S338m.dds
 055ae7829b3e332c69aff5faad58317e0fcea2f1|UI/map/S338s.dds
 3f5a2f579f870e5f0aec55b59e7735f68637caac|UI/map/S342S.dds
-8a210b5e67fe6d36ac0577c1bcc4a0ce8739edf6|UI/map/S342m.dds
+a0949b272b729c265e150bc468ee38d62ac75bc9|UI/map/S342m.dds
 61f5168bcf754e25019b2b97ca400bbd67f86c8d|UI/mapworld01.dds
 09b4d99ad38f760f8f23d1581fc98135c5ce02d6|UI/mapworld02.dds
 a080fabc6e1aba2b63347ec8dfffc9ff0fa4c678|UI/mapworld03.dds
