@@ -1,6 +1,6 @@
-#VERSION=v1.0.42
-#COMMIT=6027dc2
-#MANIFEST_SHA=83059a2036dc
+#VERSION=v1.0.43
+#COMMIT=0f6e998
+#MANIFEST_SHA=cb04e333828b
 #FILES=592
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -522,7 +522,7 @@ acdc7ff40c558f39b3bfb620b6c017c34b32d2e9|data/Translate/T_ItemMall.ini
 4cf8051c4d1363482700c7da7a13ee61ec2f6e5e|data/Translate/T_MentorshipInstance.ini
 4607235041608f76bc8d29d5a74277551fe3d762|data/Translate/T_Mission.ini
 b8e2a315ed6dfa685813ec9889541b4dd3215d81|data/Translate/T_Monster.ini
-cf0660b0376cd315aa86a913199023102ae35ea6|data/Translate/T_Node.ini
+6cdcf8cde9546eb5384493db0f739d1d0ea1458c|data/Translate/T_Node.ini
 1e5ac7ee7589450047770f3ea48363c1d8837367|data/Translate/T_Npc.ini
 e6ec58b83525bde2d83f02b38a6976a44e9236a4|data/Translate/T_PointAbility.ini
 58660649c465469c515a95261a866a9cc18bfa8c|data/Translate/T_Race.ini
@@ -589,8 +589,8 @@ a6150a7e5fedfdb2f3138a6a7e63d821d5b06610|deletes.ini
 f77f70376a5e0010e0190f888a406504c8fa69d4|locale.info
 665e8b88901627e4416168fca6871bab2b36d833|locate.ini.bak
 16751709f873efb0e34320eb05bb76308435f875|mss32.dll
-ed60ff69d4ceed434d16e51515ffc0c9f53d0ef6|pkg.idx
+df05a4ed58e9a0befcb835695258f5f330518dc9|pkg.idx
 c4fd9fb9ab115188de14ea117a21ef4c0554cc6d|pkg.sp
-ce759c3c8f5e9335cd34f561585ac8bae8753e59|pkg003.pkg
+960c232d0ec26866628f0a664c5624fb4fbab9ff|pkg003.pkg
 e5b947f3fe6d27bdd1bf2f431a410d791ff700ae|pkg006.pkg
 b27eaf4c12a8ff4cf0b1478671e0315badae273d|zlib.dll
