@@ -27,3 +27,9 @@ User.ini
 
 # Backups antigos
 *_old.ini
+
+# Artefatos intermediarios de build MSVC
+*.obj
+*.lib
+*.exp
+*.pdb
