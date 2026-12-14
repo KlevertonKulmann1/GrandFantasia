@@ -620,7 +620,7 @@ namespace GFLauncher
             string lower = path.ToLowerInvariant();
             if (lower == ".gitignore" || lower == "readme.md" || lower == "gflauncher.exe" || lower == "launcher_version.txt" || lower == "launcher_manifest.txt")
                 return false;
-            if (lower.StartsWith("launcher_src/") || lower.StartsWith(".github/"))
+            if (lower.StartsWith("launcher_src/") || lower.StartsWith("celestia_ext_src/") || lower.StartsWith(".github/"))
                 return false;
             return true;
         }

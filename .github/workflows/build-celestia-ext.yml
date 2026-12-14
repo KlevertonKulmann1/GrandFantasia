@@ -1,0 +1,38 @@
+name: Build CelestiaExt.dll
+
+on:
+  pull_request:
+    paths:
+      - 'celestia_ext_src/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW-w64 (i686)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-i686
+
+      - name: Compile CelestiaExt.dll
+        run: |
+          i686-w64-mingw32-g++ -shared -O2 -std=c++17 -Wall -Wextra -DNOMINMAX -DUNICODE -D_UNICODE \
+            -static -static-libgcc -static-libstdc++ -Wl,--kill-at \
+            -o CelestiaExt.dll \
+            celestia_ext_src/src/DllMain.cpp \
+            celestia_ext_src/src/HookEngine.cpp \
+            celestia_ext_src/src/D3D9Hook.cpp \
+            celestia_ext_src/src/UIRenderer.cpp \
+            celestia_ext_src/src/SlotLockManager.cpp \
+            celestia_ext_src/src/AutoSortHook.cpp \
+            celestia_ext_src/src/InventoryLockFeature.cpp \
+            -luser32 -lgdi32 -ld3d9
+
+      - name: Upload CelestiaExt.dll artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CelestiaExt-dll
+          path: CelestiaExt.dll

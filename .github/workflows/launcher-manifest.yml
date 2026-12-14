@@ -29,7 +29,7 @@ jobs:
             sha = a[2];
             path = $2;
             lower = tolower(path);
-            if (lower ~ /^\.github\// || lower ~ /^launcher_src\// || lower == ".gitignore" || lower == "readme.md" || lower == "launcher_version.txt" || lower == "launcher_manifest.txt") next;
+            if (lower ~ /^\.github\// || lower ~ /^launcher_src\// || lower ~ /^celestia_ext_src\// || lower == ".gitignore" || lower == "readme.md" || lower == "launcher_version.txt" || lower == "launcher_manifest.txt") next;
             print sha "|" path;
           }' > "$BODY_FILE"
           FILE_COUNT=$(wc -l < "$BODY_FILE" | tr -d ' ')
