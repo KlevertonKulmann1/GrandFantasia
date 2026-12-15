@@ -143,6 +143,11 @@ inline uint32_t GetMaxSlotWindowIdAt(const uint8_t* uiObj, size_t offset) {
     return *reinterpret_cast<const uint32_t*>(uiObj + offset);
 }
 
+inline uint16_t GetSlotDisplayCount(const uint8_t* slotWnd) {
+    if (!IsValidPtr(slotWnd)) return 0;
+    return *reinterpret_cast<const uint16_t*>(slotWnd + 0x70);
+}
+
 inline uint32_t GetInventoryMaxSlotWindowId(const uint8_t* inventoryUI) {
     return GetMaxSlotWindowIdAt(inventoryUI, 0xB0);
 }
