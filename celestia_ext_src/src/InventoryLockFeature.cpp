@@ -11,8 +11,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <cwchar>
+#include <cwctype>
 #include <mutex>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace feat {
@@ -28,34 +32,50 @@ struct PanelConfig {
     int            anchorWid;
     AnchorSide     anchorSide;
     int            anchorGap;
+    bool           hasSearchBar;
+    int            searchHelpWid;
+    int            searchMinTitleGap;
+    int            searchMaxWidth;
     const wchar_t* title;
 };
 
 constexpr std::array<PanelConfig, 3> kPanels = {{
-    { 0, gf::addr::g_pInventoryUI,    0xB0, true,  7000, AnchorSide::Left,  4, L"Mochila e Sprite"  },
-    { 8, gf::addr::g_pElfInventoryUI, 0xB0, false,    0, AnchorSide::Left,  0, L"Mochila do Sprite" },
-    { 4, gf::addr::g_pStorageUI,      0xBC, true,  7000, AnchorSide::Right, 4, L"Banco"             },
+    { 0, gf::addr::g_pInventoryUI,    0xB0, true,  7000, AnchorSide::Left,  4, true,  9000,  88, 184, L"Mochila e Sprite"  },
+    { 8, gf::addr::g_pElfInventoryUI, 0xB0, false,    0, AnchorSide::Left,  0, false,    0,   0,   0, L"Mochila do Sprite" },
+    { 4, gf::addr::g_pStorageUI,      0xBC, true,  7000, AnchorSide::Right, 4, true,  9000,  72, 150, L"Banco"             },
 }};
 
 struct VisibleSlotRect {
     uint16_t    bagId   = 0;
     uint16_t    slotIdx = 0;
+    uint32_t    itemId  = 0;
     gf::RectI32 rect{};
 };
 
 struct PanelRuntimeState {
     bool                         visible   = false;
     bool                         hasButton = false;
+    bool                         hasSearch = false;
     bool                         editMode  = false;
     gf::RectI32                  panelRect{};
     gf::RectI32                  btnRect{};
+    gf::RectI32                  searchRect{};
+    gf::RectI32                  searchClearRect{};
     std::vector<VisibleSlotRect> slots;
     std::vector<gf::RectI32>     occluders;
     std::vector<gf::RectI32>     visibleClips;
 };
 
+struct SearchBoxState {
+    std::wstring query;
+    size_t       caretPos = 0;
+};
+
 std::mutex                              g_uiMutex;
 std::array<PanelRuntimeState, 3>        g_panelStates{};
+std::array<SearchBoxState, 3>           g_searchStates{};
+int                                     g_focusedSearchIdx  = -1;
+std::unordered_map<uint32_t, std::wstring> g_itemNameCache;
 bool                                    g_brushActive       = false;
 int                                     g_brushPanelIdx     = -1;
 int                                     g_pressedBtnIdx     = -1;
@@ -108,6 +128,94 @@ bool FindSlotInPanel(const PanelRuntimeState& st, int32_t x, int32_t y, VisibleS
         }
     }
     return false;
+}
+
+wchar_t FoldLatinChar(wchar_t ch) {
+    ch = static_cast<wchar_t>(std::towlower(ch));
+    switch (ch) {
+        case L'\x00E0': case L'\x00E1': case L'\x00E2': case L'\x00E3': case L'\x00E4': case L'\x00E5': return L'a';
+        case L'\x00E7': return L'c';
+        case L'\x00E8': case L'\x00E9': case L'\x00EA': case L'\x00EB': return L'e';
+        case L'\x00EC': case L'\x00ED': case L'\x00EE': case L'\x00EF': return L'i';
+        case L'\x00F1': return L'n';
+        case L'\x00F2': case L'\x00F3': case L'\x00F4': case L'\x00F5': case L'\x00F6': return L'o';
+        case L'\x00F9': case L'\x00FA': case L'\x00FB': case L'\x00FC': return L'u';
+        case L'\x00FD': case L'\x00FF': return L'y';
+        default: return ch;
+    }
+}
+
+std::wstring NormalizeSearchText(const std::wstring& s) {
+    std::wstring out;
+    out.reserve(s.size());
+    for (wchar_t ch : s) {
+        out.push_back(FoldLatinChar(ch));
+    }
+    return out;
+}
+
+std::vector<std::wstring> SplitSearchTokens(const std::wstring& query) {
+    std::vector<std::wstring> tokens;
+    const std::wstring norm = NormalizeSearchText(query);
+    size_t i = 0;
+    while (i < norm.size()) {
+        while (i < norm.size() && norm[i] == L' ') ++i;
+        if (i >= norm.size()) break;
+        size_t j = i;
+        while (j < norm.size() && norm[j] != L' ') ++j;
+        tokens.push_back(norm.substr(i, j - i));
+        i = j;
+    }
+    return tokens;
+}
+
+const std::wstring& GetNormalizedItemName(uint32_t itemId) {
+    static const std::wstring kEmpty;
+    if (itemId == 0) return kEmpty;
+
+    auto it = g_itemNameCache.find(itemId);
+    if (it != g_itemNameCache.end()) {
+        return it->second;
+    }
+
+    std::wstring normName;
+    const uint8_t* itemData = gf::GetItemData(itemId);
+    const char* rawPtr = nullptr;
+    uint32_t rawLen = 0;
+    gf::GetItemDataNameRaw(itemData, rawPtr, rawLen);
+    if (rawPtr && rawLen > 0) {
+        int needed = MultiByteToWideChar(1252, 0, rawPtr, static_cast<int>(rawLen), nullptr, 0);
+        if (needed <= 0) {
+            needed = MultiByteToWideChar(CP_ACP, 0, rawPtr, static_cast<int>(rawLen), nullptr, 0);
+        }
+        if (needed > 0) {
+            std::wstring wide(static_cast<size_t>(needed), L'\0');
+            int written = MultiByteToWideChar(1252, 0, rawPtr, static_cast<int>(rawLen), &wide[0], needed);
+            if (written <= 0) {
+                MultiByteToWideChar(CP_ACP, 0, rawPtr, static_cast<int>(rawLen), &wide[0], needed);
+            }
+            normName = NormalizeSearchText(wide);
+        }
+    }
+
+    if (g_itemNameCache.size() > 8192) {
+        g_itemNameCache.clear();
+    }
+    auto ins = g_itemNameCache.emplace(itemId, std::move(normName));
+    return ins.first->second;
+}
+
+bool MatchesSearchTokens(uint32_t itemId, const std::vector<std::wstring>& tokens) {
+    if (tokens.empty()) return true;
+    if (itemId == 0) return false;
+    const std::wstring& norm = GetNormalizedItemName(itemId);
+    if (norm.empty()) return false;
+    for (const auto& tok : tokens) {
+        if (norm.find(tok) == std::wstring::npos) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void SubtractRectFromList(std::vector<gf::RectI32>& rects, const gf::RectI32& cut) {
@@ -264,13 +372,103 @@ void DrawSpriteLockButton(IDirect3DDevice9* dev, const gf::RectI32& r, bool acti
         dev, static_cast<float>(r.left), static_cast<float>(r.top), active, hovered, pressed);
 }
 
+void DrawSearchBar(IDirect3DDevice9* dev,
+                   const RECT& parentScissor,
+                   const PanelRuntimeState& st,
+                   const SearchBoxState& sb,
+                   bool focused,
+                   bool hovered,
+                   bool clearHovered) {
+    if (!st.hasSearch) return;
+
+    const float x = static_cast<float>(st.searchRect.left);
+    const float y = static_cast<float>(st.searchRect.top);
+    const float w = static_cast<float>(st.searchRect.width());
+    const float h = static_cast<float>(st.searchRect.height());
+
+    const D3DCOLOR fillCol   = focused ? 0xF2231C14u : (hovered ? 0xEC1C1610u : 0xE415110Cu);
+    const D3DCOLOR borderCol = focused ? 0xFFE0B450u : (hovered ? 0xFF9C8768u : 0xFF6B5D4Au);
+
+    ui::Renderer::DrawFilledRect(dev, x + 1.0f, y + 1.0f, w - 2.0f, h - 2.0f, fillCol);
+    ui::Renderer::DrawRectOutline(dev, x, y, w, h, borderCol, 1.0f);
+
+    // Subtle sunken bevel inside the dark input box
+    ui::Renderer::DrawFilledRect(dev, x + 1.0f, y + 1.0f, w - 2.0f, 1.0f, 0x77000000u);
+    ui::Renderer::DrawFilledRect(dev, x + 1.0f, y + 1.0f, 1.0f, h - 2.0f, 0x77000000u);
+    ui::Renderer::DrawFilledRect(dev, x + 1.0f, y + h - 2.0f, w - 2.0f, 1.0f, 0x28FFF0D0u);
+
+    const D3DCOLOR iconCol = focused ? 0xFFFFD875u : 0xFFB8A98Eu;
+    ui::Renderer::DrawSearchIcon(dev, x + 4.0f, y + 4.0f, iconCol);
+
+    const int32_t textLeft  = st.searchRect.left + 15;
+    const int32_t textRight = sb.query.empty() ? (st.searchRect.right - 4) : (st.searchClearRect.left - 2);
+    const int32_t availW    = textRight - textLeft;
+
+    if (availW > 6) {
+        RECT textScissor{};
+        textScissor.left   = (std::max)(static_cast<int>(parentScissor.left), static_cast<int>(textLeft));
+        textScissor.top    = (std::max)(static_cast<int>(parentScissor.top), static_cast<int>(st.searchRect.top + 1));
+        textScissor.right  = (std::min)(static_cast<int>(parentScissor.right), static_cast<int>(textRight));
+        textScissor.bottom = (std::min)(static_cast<int>(parentScissor.bottom), static_cast<int>(st.searchRect.bottom - 1));
+
+        if (textScissor.right > textScissor.left && textScissor.bottom > textScissor.top) {
+            dev->SetScissorRect(&textScissor);
+
+            const float textY = static_cast<float>(st.searchRect.top + 1);
+            if (sb.query.empty()) {
+                ui::Renderer::DrawTextLabel(
+                    dev, L"Buscar...", static_cast<float>(textLeft), textY,
+                    focused ? 0xAA9E917Bu : 0x998F826Eu, false, false);
+                if (focused && ((GetTickCount() / 530u) % 2u) == 0u) {
+                    ui::Renderer::DrawFilledRect(dev, static_cast<float>(textLeft), y + 3.0f, 1.0f, h - 6.0f, 0xFFFFE599u);
+                }
+            } else {
+                const size_t safeCaret = (std::min)(sb.caretPos, sb.query.size());
+                int caretPx = 0, dummyH = 0;
+                if (safeCaret > 0) {
+                    const std::wstring prefix = sb.query.substr(0, safeCaret);
+                    ui::Renderer::MeasureTextLabel(prefix.c_str(), false, caretPx, dummyH);
+                    if (caretPx >= 2) caretPx -= 2; // compensate 2px label padding
+                }
+
+                int32_t scrollX = 0;
+                if (caretPx > availW - 4) {
+                    scrollX = caretPx - (availW - 4);
+                }
+
+                const float drawX = static_cast<float>(textLeft - scrollX);
+                ui::Renderer::DrawTextLabel(dev, sb.query.c_str(), drawX, textY, 0xFFFFF8E8u, false, true);
+
+                if (focused && ((GetTickCount() / 530u) % 2u) == 0u) {
+                    const float caretX = static_cast<float>(textLeft + caretPx - scrollX);
+                    ui::Renderer::DrawFilledRect(dev, caretX, y + 3.0f, 1.0f, h - 6.0f, 0xFFFFE599u);
+                }
+            }
+
+            dev->SetScissorRect(&parentScissor);
+        }
+    }
+
+    if (!sb.query.empty()) {
+        const D3DCOLOR clearCol = clearHovered ? 0xFFFFD875u : 0xFFB8A98Eu;
+        ui::Renderer::DrawClearIcon(
+            dev,
+            static_cast<float>(st.searchClearRect.left + 3),
+            static_cast<float>(st.searchRect.top + 4),
+            clearCol);
+    }
+}
+
 void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState& out) {
     out.slots.clear();
     out.occluders.clear();
     out.visibleClips.clear();
     out.hasButton = false;
+    out.hasSearch = false;
     out.visible   = false;
     out.panelRect = {};
+    out.searchRect      = {};
+    out.searchClearRect = {};
 
     uint8_t* uiObj = gf::GetUISingleton(cfg.globalPtrAddr);
     uint8_t* root  = gf::GetBaseWndRoot(uiObj);
@@ -281,6 +479,29 @@ void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState
 
     out.visible = true;
     gf::GetBaseWndRect(root, out.panelRect);
+
+    if (cfg.hasSearchBar) {
+        uint8_t* helpWnd = gf::GetChildWnd(root, cfg.searchHelpWid);
+        if (gf::IsValidPtr(helpWnd) && gf::IsBaseWndVisible(helpWnd)) {
+            gf::RectI32 helpRect{};
+            if (gf::GetBaseWndRect(helpWnd, helpRect)) {
+                const int32_t rightX   = helpRect.left - 5;
+                const int32_t minLeftX = out.panelRect.left + cfg.searchMinTitleGap;
+                int32_t barW = (std::min)(static_cast<int32_t>(cfg.searchMaxWidth), rightX - minLeftX);
+                if (barW < 72 && (rightX - (out.panelRect.left + 72)) >= 72) {
+                    barW = 72;
+                }
+                if (barW >= 56 && helpRect.height() >= 12) {
+                    out.searchRect.left   = rightX - barW;
+                    out.searchRect.right  = rightX;
+                    out.searchRect.top    = helpRect.top;
+                    out.searchRect.bottom = helpRect.bottom;
+                    out.hasSearch         = true;
+                    out.searchClearRect   = { rightX - 14, helpRect.top + 1, rightX - 1, helpRect.bottom - 1 };
+                }
+            }
+        }
+    }
 
     if (cfg.hasToggleButton) {
         uint8_t* anchorWnd = gf::GetChildWnd(root, cfg.anchorWid);
@@ -327,7 +548,10 @@ void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState
                 continue;
             }
 
-            out.slots.push_back({bagId, slotIdx, r});
+            const uint8_t* itemPtr = gf::GetSlotItemPtr(mgr, cfg.containerType, bagId, slotIdx);
+            const uint32_t itemId  = gf::GetItemId(itemPtr);
+
+            out.slots.push_back({bagId, slotIdx, itemId, r});
             out.panelRect.left   = (std::min)(out.panelRect.left, r.left);
             out.panelRect.top    = (std::min)(out.panelRect.top, r.top);
             out.panelRect.right  = (std::max)(out.panelRect.right, r.right);
@@ -358,10 +582,12 @@ void __cdecl HookedUpdateMouseButtons() {
     const bool mmbDown = (diMouse[0x91] != 0);
     const bool rmbDown = (diMouse[0xA1] != 0);
 
-    bool overButton   = false;
-    bool overEditSlot = false;
-    bool overAnySlot  = false;
-    bool brushActive  = false;
+    bool overButton    = false;
+    bool overSearchBar = false;
+    bool overEditSlot  = false;
+    bool overAnySlot   = false;
+    bool brushActive   = false;
+    bool searchFocused = false;
     {
         std::lock_guard<std::mutex> lock(g_uiMutex);
         const int32_t rawX = *reinterpret_cast<const int32_t*>(gf::addr::g_mouseCursorX);
@@ -372,11 +598,15 @@ void __cdecl HookedUpdateMouseButtons() {
         g_mouseX = vpX;
         g_mouseY = vpY;
 
-        brushActive = g_brushActive;
+        brushActive   = g_brushActive;
+        searchFocused = (g_focusedSearchIdx >= 0);
         for (const auto& st : g_panelStates) {
             if (!st.visible) continue;
             if (st.hasButton && st.btnRect.contains(vpX, vpY) && !IsPointOccluded(st, vpX, vpY)) {
                 overButton = true;
+            }
+            if (st.hasSearch && st.searchRect.contains(vpX, vpY) && !IsPointOccluded(st, vpX, vpY)) {
+                overSearchBar = true;
             }
             VisibleSlotRect dummy{};
             if (FindSlotInPanel(st, vpX, vpY, dummy)) {
@@ -388,11 +618,18 @@ void __cdecl HookedUpdateMouseButtons() {
         }
     }
 
+    if (searchFocused) {
+        uint8_t* diKey = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pDiKeyObj);
+        if (gf::IsValidPtr(diKey)) {
+            std::memset(diKey + 0x21, 0, 0x40);
+        }
+    }
+
     const bool dragging = gf::IsUiDragging();
     const bool altHeld  = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
 
-    const bool wantSuppressLmb = overButton || brushActive || (overEditSlot && !dragging);
-    const bool wantSuppressRmb = brushActive || (overEditSlot && !dragging);
+    const bool wantSuppressLmb = overButton || overSearchBar || brushActive || (overEditSlot && !dragging);
+    const bool wantSuppressRmb = overSearchBar || brushActive || (overEditSlot && !dragging);
     const bool wantSuppressMmb = brushActive || (overEditSlot && !dragging) || (altHeld && overAnySlot && !dragging);
 
     if (!lmbDown) {
@@ -454,16 +691,22 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
 
     if (!player || !mgr) {
         std::lock_guard<std::mutex> lock(g_uiMutex);
-        for (auto& st : g_panelStates) {
+        for (size_t i = 0; i < kPanels.size(); ++i) {
+            auto& st = g_panelStates[i];
             st.visible   = false;
             st.hasButton = false;
+            st.hasSearch = false;
             st.editMode  = false;
             st.slots.clear();
             st.occluders.clear();
             st.visibleClips.clear();
+            g_searchStates[i].query.clear();
+            g_searchStates[i].caretPos = 0;
         }
-        g_brushActive   = false;
-        g_brushPanelIdx = -1;
+        g_focusedSearchIdx = -1;
+        g_brushActive      = false;
+        g_brushPanelIdx    = -1;
+        g_pressedBtnIdx    = -1;
         return;
     }
 
@@ -499,18 +742,28 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
     int32_t mx = -1, my = -1;
     bool brushActive = false;
     int pressedBtnIdx = -1;
+    int focusedSearchIdx = -1;
+    std::array<SearchBoxState, 3> localSearchStates{};
     {
         std::lock_guard<std::mutex> lock(g_uiMutex);
         for (size_t i = 0; i < kPanels.size(); ++i) {
-            g_panelStates[i].visible      = localStates[i].visible;
-            g_panelStates[i].hasButton    = localStates[i].hasButton;
-            g_panelStates[i].panelRect    = localStates[i].panelRect;
-            g_panelStates[i].btnRect      = localStates[i].btnRect;
-            g_panelStates[i].slots        = localStates[i].slots;
-            g_panelStates[i].occluders    = localStates[i].occluders;
-            g_panelStates[i].visibleClips = localStates[i].visibleClips;
+            g_panelStates[i].visible         = localStates[i].visible;
+            g_panelStates[i].hasButton       = localStates[i].hasButton;
+            g_panelStates[i].hasSearch       = localStates[i].hasSearch;
+            g_panelStates[i].panelRect       = localStates[i].panelRect;
+            g_panelStates[i].btnRect         = localStates[i].btnRect;
+            g_panelStates[i].searchRect      = localStates[i].searchRect;
+            g_panelStates[i].searchClearRect = localStates[i].searchClearRect;
+            g_panelStates[i].slots           = localStates[i].slots;
+            g_panelStates[i].occluders       = localStates[i].occluders;
+            g_panelStates[i].visibleClips    = localStates[i].visibleClips;
             if (!localStates[i].visible) {
                 g_panelStates[i].editMode = false;
+                g_searchStates[i].query.clear();
+                g_searchStates[i].caretPos = 0;
+                if (g_focusedSearchIdx == static_cast<int>(i)) {
+                    g_focusedSearchIdx = -1;
+                }
                 if (g_brushPanelIdx == static_cast<int>(i)) {
                     g_brushActive   = false;
                     g_brushPanelIdx = -1;
@@ -529,14 +782,16 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         }
         for (size_t i = 0; i < kPanels.size(); ++i) {
             localStates[i].editMode = g_panelStates[i].editMode;
+            localSearchStates[i]    = g_searchStates[i];
         }
-        mx            = g_mouseX;
-        my            = g_mouseY;
-        brushActive   = g_brushActive;
-        pressedBtnIdx = g_pressedBtnIdx;
+        mx               = g_mouseX;
+        my               = g_mouseY;
+        brushActive      = g_brushActive;
+        pressedBtnIdx    = g_pressedBtnIdx;
+        focusedSearchIdx = g_focusedSearchIdx;
     }
 
-    // Pass 1: Draw slot overlays and buttons clipped by higher-Z game windows.
+    // Pass 1: Draw slot overlays, search dim/highlights, search bars, and buttons clipped by higher-Z game windows.
     int vpW = 1024, vpH = 768;
     dx9::GetViewportSize(vpW, vpH);
 
@@ -551,6 +806,15 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         if (btnHovered) {
             hoveredBtnIdx = static_cast<int>(i);
         }
+
+        const bool searchFocused      = (focusedSearchIdx == static_cast<int>(i));
+        const bool searchHovered      = st.hasSearch && ptrInsidePanel && st.searchRect.contains(mx, my);
+        const bool searchClearHovered = st.hasSearch && !localSearchStates[i].query.empty() &&
+                                        ptrInsidePanel && st.searchClearRect.contains(mx, my);
+        // Mochila (panel 0) search bar also filters Mochila do Sprite (panel 1).
+        const size_t queryIdx = (i == 1) ? 0u : i;
+        const std::vector<std::wstring> searchTokens = SplitSearchTokens(localSearchStates[queryIdx].query);
+        const bool searchActive = !searchTokens.empty();
 
         dev->SetRenderState(D3DRS_SCISSORTESTENABLE, TRUE);
         for (const auto& clip : st.visibleClips) {
@@ -569,18 +833,33 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
                     continue;
                 }
 
-                const bool locked  = SlotLockManager::IsLocked(ctype, s.bagId, s.slotIdx);
-                const bool hovered = st.editMode && ptrInsidePanel && s.rect.contains(mx, my);
+                const bool locked         = SlotLockManager::IsLocked(ctype, s.bagId, s.slotIdx);
+                const bool hovered        = st.editMode && ptrInsidePanel && s.rect.contains(mx, my);
+                const bool hasItem        = (s.itemId != 0);
+                const bool matchedItem    = searchActive && hasItem && MatchesSearchTokens(s.itemId, searchTokens);
+                const bool dimSlot        = searchActive && hasItem && !matchedItem;
 
                 const float sx = static_cast<float>(s.rect.left);
                 const float sy = static_cast<float>(s.rect.top);
                 const float sw = static_cast<float>(s.rect.width());
                 const float sh = static_cast<float>(s.rect.height());
 
+                if (dimSlot) {
+                    // Gently dim only non-matching slots that actually hold an item.
+                    ui::Renderer::DrawFilledRect(dev, sx + 1.0f, sy + 1.0f, sw - 2.0f, sh - 2.0f, 0x78080604u);
+                }
+
                 if (locked) {
-                    ui::Renderer::DrawFilledRect(dev, sx + 1.0f, sy + 1.0f, sw - 2.0f, sh - 2.0f, 0x2AFFB830);
-                    ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0xDDFFC23D, 1.0f);
-                    ui::Renderer::DrawLockIcon(dev, sx + sw - 10.0f, sy + 1.0f, 0xFFFFC83D, 0xFFFFF2BD);
+                    if (!dimSlot) {
+                        ui::Renderer::DrawFilledRect(dev, sx + 1.0f, sy + 1.0f, sw - 2.0f, sh - 2.0f, 0x2AFFB830);
+                        ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0xDDFFC23D, 1.0f);
+                        ui::Renderer::DrawLockIcon(dev, sx + sw - 10.0f, sy + 1.0f, 0xFFFFC83D, 0xFFFFF2BD);
+                    } else {
+                        ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0x99AA8228, 1.0f);
+                        ui::Renderer::DrawLockIcon(dev, sx + sw - 10.0f, sy + 1.0f, 0xAAA07E28, 0xAACCC090);
+                    }
+                } else if (matchedItem) {
+                    ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0xCCFFE27Au, 1.0f);
                 } else if (st.editMode) {
                     ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0x5556CCF2, 1.0f);
                 }
@@ -594,6 +873,11 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
             if (st.hasButton) {
                 const bool btnPressed = (pressedBtnIdx == static_cast<int>(i));
                 DrawSpriteLockButton(dev, st.btnRect, st.editMode, btnHovered, btnPressed);
+            }
+
+            if (st.hasSearch) {
+                DrawSearchBar(dev, scissor, st, localSearchStates[i],
+                              searchFocused, searchHovered, searchClearHovered);
             }
         }
         dev->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
@@ -622,6 +906,7 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
             g_brushPanelIdx = -1;
             SlotLockManager::Save();
         }
+        g_focusedSearchIdx  = -1;
         g_pressedBtnIdx     = -1;
         g_swallowNextLBtnUp = false;
         g_swallowNextRBtnUp = false;
@@ -663,6 +948,94 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
         return false;
     }
 
+    if (g_focusedSearchIdx >= 0 && g_focusedSearchIdx < static_cast<int>(kPanels.size()) &&
+        g_panelStates[static_cast<size_t>(g_focusedSearchIdx)].visible &&
+        g_panelStates[static_cast<size_t>(g_focusedSearchIdx)].hasSearch) {
+        if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYUP ||
+            msg == WM_CHAR || msg == WM_SYSCHAR) {
+            if (msg == WM_SYSKEYDOWN && wParam == VK_F4 && (GetAsyncKeyState(VK_MENU) & 0x8000) != 0) {
+                return false;
+            }
+
+            constexpr size_t kMaxSearchLen = 48;
+            auto& sb = g_searchStates[static_cast<size_t>(g_focusedSearchIdx)];
+            if (sb.caretPos > sb.query.size()) sb.caretPos = sb.query.size();
+
+            if (msg == WM_KEYDOWN) {
+                const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+                if (wParam == VK_ESCAPE) {
+                    sb.query.clear();
+                    sb.caretPos        = 0;
+                    g_focusedSearchIdx = -1;
+                } else if (wParam == VK_RETURN) {
+                    g_focusedSearchIdx = -1;
+                } else if (wParam == VK_BACK) {
+                    if (ctrlDown) {
+                        sb.query.clear();
+                        sb.caretPos = 0;
+                    } else if (sb.caretPos > 0) {
+                        sb.query.erase(sb.caretPos - 1, 1);
+                        --sb.caretPos;
+                    }
+                } else if (wParam == VK_DELETE) {
+                    if (sb.caretPos < sb.query.size()) {
+                        sb.query.erase(sb.caretPos, 1);
+                    }
+                } else if (wParam == VK_LEFT) {
+                    if (sb.caretPos > 0) --sb.caretPos;
+                } else if (wParam == VK_RIGHT) {
+                    if (sb.caretPos < sb.query.size()) ++sb.caretPos;
+                } else if (wParam == VK_HOME) {
+                    sb.caretPos = 0;
+                } else if (wParam == VK_END) {
+                    sb.caretPos = sb.query.size();
+                } else if (ctrlDown && wParam == 'V') {
+                    if (OpenClipboard(hWnd)) {
+                        HANDLE hData = GetClipboardData(CF_UNICODETEXT);
+                        if (hData) {
+                            const auto* clip = static_cast<const wchar_t*>(GlobalLock(hData));
+                            if (clip) {
+                                for (const wchar_t* p = clip; *p && sb.query.size() < kMaxSearchLen; ++p) {
+                                    if (*p >= 0x20 && *p != 0x7F) {
+                                        sb.query.insert(sb.caretPos, 1, *p);
+                                        ++sb.caretPos;
+                                    }
+                                }
+                                GlobalUnlock(hData);
+                            }
+                        }
+                        CloseClipboard();
+                    }
+                } else if (ctrlDown && wParam == 'X') {
+                    sb.query.clear();
+                    sb.caretPos = 0;
+                }
+            } else if (msg == WM_CHAR) {
+                const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+                if (!ctrlDown && wParam >= 0x20 && wParam != 0x7F && sb.query.size() < kMaxSearchLen) {
+                    wchar_t wch = L'\0';
+                    if (wParam <= 0xFF) {
+                        const char ch = static_cast<char>(wParam & 0xFF);
+                        if (MultiByteToWideChar(CP_ACP, 0, &ch, 1, &wch, 1) <= 0) {
+                            wch = static_cast<wchar_t>(wParam);
+                        }
+                    } else {
+                        wch = static_cast<wchar_t>(wParam);
+                    }
+                    if (wch >= 0x20 && wch != 0x7F) {
+                        sb.query.insert(sb.caretPos, 1, wch);
+                        ++sb.caretPos;
+                    }
+                }
+            }
+
+            outResult = 0;
+            return true;
+        }
+    } else {
+        g_focusedSearchIdx = -1;
+    }
+
     if (msg == WM_KEYDOWN && wParam == VK_ESCAPE) {
         bool anyEdit = false;
         for (auto& st : g_panelStates) {
@@ -684,6 +1057,32 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     }
 
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
+        g_focusedSearchIdx = -1;
+
+        // 0. Check inventory/sprite/bank search bars first (respecting Z-order occlusion).
+        for (size_t i = 0; i < kPanels.size(); ++i) {
+            const auto& st = g_panelStates[i];
+            if (!st.visible || !st.hasSearch) continue;
+            if (st.searchRect.contains(g_mouseX, g_mouseY) && !IsPointOccluded(st, g_mouseX, g_mouseY)) {
+                auto& sb = g_searchStates[i];
+                if (!sb.query.empty() && st.searchClearRect.contains(g_mouseX, g_mouseY)) {
+                    sb.query.clear();
+                    sb.caretPos = 0;
+                } else {
+                    sb.caretPos = sb.query.size();
+                }
+                g_focusedSearchIdx = static_cast<int>(i);
+                if (g_brushActive) {
+                    g_brushActive   = false;
+                    g_brushPanelIdx = -1;
+                    SlotLockManager::Save();
+                }
+                g_swallowNextLBtnUp = true;
+                outResult = 0;
+                return true;
+            }
+        }
+
         // 1. Check padlock toggle buttons across visible panels (respecting Z-order occlusion).
         for (size_t i = 0; i < kPanels.size(); ++i) {
             auto& st = g_panelStates[i];
@@ -760,6 +1159,24 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     }
 
     if (msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK) {
+        g_focusedSearchIdx = -1;
+
+        // Right-clicking the search box quickly clears the filter and focuses it.
+        for (size_t i = 0; i < kPanels.size(); ++i) {
+            const auto& st = g_panelStates[i];
+            if (!st.visible || !st.hasSearch) continue;
+            if (st.searchRect.contains(g_mouseX, g_mouseY) && !IsPointOccluded(st, g_mouseX, g_mouseY)) {
+                if (msg == WM_RBUTTONDOWN) {
+                    g_searchStates[i].query.clear();
+                    g_searchStates[i].caretPos = 0;
+                    g_focusedSearchIdx = static_cast<int>(i);
+                }
+                g_swallowNextRBtnUp = true;
+                outResult = 0;
+                return true;
+            }
+        }
+
         // Edit mode right-click toggles single slot.
         for (size_t i = 0; i < kPanels.size(); ++i) {
             const auto& st = g_panelStates[i];

@@ -124,6 +124,13 @@ TextTexEntry GetOrCreateTextTexture(IDirect3DDevice9* dev, const wchar_t* text, 
         return it->second;
     }
 
+    if (g_textCache.size() >= 256) {
+        for (auto& kv : g_textCache) {
+            if (kv.second.tex) kv.second.tex->Release();
+        }
+        g_textCache.clear();
+    }
+
     EnsureFonts();
     TextTexEntry entry{};
     if (!text || !text[0]) return entry;
@@ -351,6 +358,27 @@ void Renderer::DrawLockIcon(IDirect3DDevice9* dev, float x, float y, D3DCOLOR bo
     DrawFilledRect(dev, x + 0.0f, y + 4.0f, 9.0f, 7.0f, kDark);
     DrawFilledRect(dev, x + 1.0f, y + 5.0f, 7.0f, 5.0f, bodyColor);
     DrawFilledRect(dev, x + 4.0f, y + 6.0f, 1.0f, 3.0f, kDark);
+}
+
+void Renderer::DrawSearchIcon(IDirect3DDevice9* dev, float x, float y, D3DCOLOR color) {
+    if (!dev) return;
+    // Compact 9x9 magnifying glass pixel icon
+    DrawFilledRect(dev, x + 1.0f, y + 0.0f, 4.0f, 1.0f, color);
+    DrawFilledRect(dev, x + 1.0f, y + 5.0f, 4.0f, 1.0f, color);
+    DrawFilledRect(dev, x + 0.0f, y + 1.0f, 1.0f, 4.0f, color);
+    DrawFilledRect(dev, x + 5.0f, y + 1.0f, 1.0f, 4.0f, color);
+    DrawFilledRect(dev, x + 5.0f, y + 5.0f, 1.0f, 1.0f, color);
+    DrawFilledRect(dev, x + 6.0f, y + 6.0f, 1.0f, 1.0f, color);
+    DrawFilledRect(dev, x + 7.0f, y + 7.0f, 2.0f, 2.0f, color);
+}
+
+void Renderer::DrawClearIcon(IDirect3DDevice9* dev, float x, float y, D3DCOLOR color) {
+    if (!dev) return;
+    // Compact 7x7 'x' icon
+    for (int i = 0; i < 7; ++i) {
+        DrawFilledRect(dev, x + static_cast<float>(i), y + static_cast<float>(i), 1.0f, 1.0f, color);
+        DrawFilledRect(dev, x + static_cast<float>(6 - i), y + static_cast<float>(i), 1.0f, 1.0f, color);
+    }
 }
 
 void Renderer::DrawLockButtonSprite(IDirect3DDevice9* dev, float x, float y, bool active, bool hovered, bool pressed) {

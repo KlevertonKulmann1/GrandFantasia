@@ -12,6 +12,7 @@ namespace addr {
     constexpr uintptr_t g_pItemDataMgr       = 0xdea3bc; // CItemDataMgr*
     constexpr uintptr_t g_pDragMgr           = 0xde5858; // CDragMgr* (+0x04 isDragging byte)
     constexpr uintptr_t g_pDiMouseObj        = 0xddff2c; // DirectInput mouse state (+0x81/+0x83 LMB, +0xA1/+0xA3 RMB)
+    constexpr uintptr_t g_pDiKeyObj          = 0xddff30; // NiInputKeyboard* (+0x21..+0x60 256-bit current/prev key states)
     constexpr uintptr_t g_mouseCursorX       = 0xde6884; // int32_t client X
     constexpr uintptr_t g_mouseCursorY       = 0xde6888; // int32_t client Y
     constexpr uintptr_t g_mouseButtonBits    = 0xde688c; // uint8_t (LMB 0x01|0x08|0x40, RMB 0x04|0x10|0x80)
@@ -164,6 +165,44 @@ inline bool SlotToBagAndIndex(uint8_t* mgr, int containerType, int flatSlot, uin
     return reinterpret_cast<Fn>(addr::fnSlotToBagAndIndex)(mgr, containerType, flatSlot, &outBag, &outSlot);
 }
 
+inline size_t GetBagMapHeadOffset(int containerType) {
+    // Returns offset to MSVC8 std::map::_Myhead (sentinel node) inside CItemContainerMgr.
+    switch (containerType) {
+        case 0:  return 0x04; // Player inventory (map at +0x00, _Myhead at +0x04)
+        case 8:  return 0x10; // Sprite inventory (map at +0x0C, _Myhead at +0x10)
+        case 4:  return 0x28; // Bank / Storage   (map at +0x24, _Myhead at +0x28)
+        default: return 0;
+    }
+}
+
+inline const uint8_t* GetSlotItemPtr(const uint8_t* mgr, int containerType, uint16_t bagId, uint16_t slotIdx) {
+    if (!IsValidPtr(mgr)) return nullptr;
+    const size_t headOff = GetBagMapHeadOffset(containerType);
+    if (headOff == 0) return nullptr;
+
+    const auto* sentinel = *reinterpret_cast<const BagMapNode* const*>(mgr + headOff);
+    if (!IsValidPtr(sentinel)) return nullptr;
+
+    const BagMapNode* cur = sentinel->parent;
+    int depth = 0;
+    while (IsValidPtr(cur) && cur != sentinel && cur->isNil == 0 && depth < 32) {
+        if (bagId < cur->bagId) {
+            cur = cur->left;
+        } else if (bagId > cur->bagId) {
+            cur = cur->right;
+        } else {
+            const CItemContainer* cont = cur->container;
+            if (!IsValidPtr(cont) || !IsValidPtr(cont->begin) || !IsValidPtr(cont->end)) return nullptr;
+            const int count = cont->slotCount();
+            if (static_cast<int>(slotIdx) >= count) return nullptr;
+            const uint8_t* item = cont->begin[slotIdx];
+            return IsValidPtr(item) ? item : nullptr;
+        }
+        ++depth;
+    }
+    return nullptr;
+}
+
 inline uint32_t GetItemId(const uint8_t* item) {
     if (!IsValidPtr(item)) return 0;
     return *reinterpret_cast<const uint32_t*>(item + 0x5C);
@@ -193,6 +232,23 @@ inline uint8_t* GetItemData(uint32_t itemId) {
     if (!IsValidPtr(vtable)) return nullptr;
     using Fn = uint8_t* (__thiscall*)(uint8_t*, uint32_t);
     return reinterpret_cast<Fn>(vtable[6])(mgr, itemId); // vtable + 0x18
+}
+
+inline void GetItemDataNameRaw(const uint8_t* itemData, const char*& outPtr, uint32_t& outLen) {
+    outPtr = nullptr;
+    outLen = 0;
+    if (!IsValidPtr(itemData)) return;
+    // MSVC 2005 std::string (28 bytes) at +0x88: +0x04 buf[16]/ptr, +0x14 size, +0x18 capacity.
+    const uint8_t* str = itemData + 0x88;
+    const uint32_t len = *reinterpret_cast<const uint32_t*>(str + 0x14);
+    const uint32_t cap = *reinterpret_cast<const uint32_t*>(str + 0x18);
+    if (len == 0 || len > 512 || cap < len) return;
+    const char* raw = (cap < 0x10u)
+        ? reinterpret_cast<const char*>(str + 0x04)
+        : *reinterpret_cast<const char* const*>(str + 0x04);
+    if (!IsValidPtr(raw)) return;
+    outPtr = raw;
+    outLen = len;
 }
 
 inline uint32_t GetItemDataType(const uint8_t* itemData) {
