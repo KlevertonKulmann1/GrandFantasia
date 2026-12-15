@@ -659,6 +659,11 @@ void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState
             const uint8_t* itemPtr    = gf::GetSlotItemPtr(mgr, cfg.containerType, bagId, slotIdx);
             const uint32_t itemId     = gf::GetItemId(itemPtr);
             const uint16_t stackCount = (itemId != 0) ? gf::GetSlotDisplayCount(slotWnd) : 0;
+            uint8_t*       countWnd   = gf::GetSlotCountTextWnd(slotWnd);
+            if (countWnd && stackCount > 0) {
+                const bool locked = SlotLockManager::IsLocked(cfg.containerType, bagId, slotIdx);
+                gf::SetBaseWndVisible(countWnd, !locked);
+            }
 
             out.slots.push_back({bagId, slotIdx, itemId, stackCount, r});
             out.panelRect.left   = (std::min)(out.panelRect.left, r.left);
@@ -695,6 +700,9 @@ void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState
     });
 
     for (auto& row : out.rows) {
+        std::sort(row.slotIndices.begin(), row.slotIndices.end(), [&](size_t a, size_t b) {
+            return out.slots[a].rect.left < out.slots[b].rect.left;
+        });
         bool all = !row.slotIndices.empty();
         for (size_t sIdx : row.slotIndices) {
             const auto& s = out.slots[sIdx];
@@ -1063,11 +1071,10 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
                     continue;
                 }
 
-                const bool locked         = SlotLockManager::IsLocked(ctype, s.bagId, s.slotIdx);
-                const bool hovered        = st.editMode && ptrInsidePanel && s.rect.contains(mx, my);
-                const bool hasItem        = (s.itemId != 0);
-                const bool matchedItem    = searchActive && hasItem && MatchesSearchTokens(s.itemId, searchTokens);
-                const bool dimSlot        = searchActive && hasItem && !matchedItem;
+                const bool locked      = SlotLockManager::IsLocked(ctype, s.bagId, s.slotIdx);
+                const bool hasItem     = (s.itemId != 0);
+                const bool matchedItem = searchActive && hasItem && MatchesSearchTokens(s.itemId, searchTokens);
+                const bool dimSlot     = searchActive && hasItem && !matchedItem;
 
                 const float sx = static_cast<float>(s.rect.left);
                 const float sy = static_cast<float>(s.rect.top);
@@ -1079,17 +1086,88 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
                     ui::Renderer::DrawFilledRect(dev, sx + 1.0f, sy + 1.0f, sw - 2.0f, sh - 2.0f, 0x78080604u);
                 }
 
-                if (locked) {
-                    const D3DCOLOR cornerTint = dimSlot ? 0x88999999u : 0xFFFFFFFFu;
-                    ui::Renderer::DrawSlotLockCorners(dev, sx, sy, sw, sh, cornerTint);
-                    if (s.stackCount > 0) {
-                        const D3DCOLOR numTint = dimSlot ? 0x99CCCCCCu : 0xFFFFFFFFu;
-                        ui::Renderer::DrawStackCount(dev, s.stackCount, sx + sw - 1.0f, sy + sh, numTint);
+                if (!locked) {
+                    if (matchedItem) {
+                        ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0xCCFFE27Au, 1.0f);
+                    } else if (st.editMode) {
+                        ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0x5556CCF2, 1.0f);
                     }
-                } else if (matchedItem) {
-                    ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0xCCFFE27Au, 1.0f);
-                } else if (st.editMode) {
-                    ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0x5556CCF2, 1.0f);
+                }
+            }
+
+            // Draw contiguous horizontal lock frames per row (1 slot = 4 corners, 2+ slots = outer corners + center clasps).
+            for (const auto& row : st.rows) {
+                const size_t nCols = row.slotIndices.size();
+                size_t k = 0;
+                while (k < nCols) {
+                    const auto& firstSlot = st.slots[row.slotIndices[k]];
+                    if (!SlotLockManager::IsLocked(ctype, firstSlot.bagId, firstSlot.slotIdx)) {
+                        ++k;
+                        continue;
+                    }
+
+                    size_t endK = k;
+                    while (endK + 1 < nCols) {
+                        const auto& prevSlot = st.slots[row.slotIndices[endK]];
+                        const auto& nextSlot = st.slots[row.slotIndices[endK + 1]];
+                        if (!SlotLockManager::IsLocked(ctype, nextSlot.bagId, nextSlot.slotIdx)) break;
+                        if ((nextSlot.rect.left - prevSlot.rect.right) > 6) break;
+                        ++endK;
+                    }
+
+                    int32_t spanLeft   = firstSlot.rect.left;
+                    int32_t spanTop    = firstSlot.rect.top;
+                    int32_t spanRight  = st.slots[row.slotIndices[endK]].rect.right;
+                    int32_t spanBottom = firstSlot.rect.bottom;
+                    bool anyUndimmed   = false;
+                    for (size_t c = k; c <= endK; ++c) {
+                        const auto& cs = st.slots[row.slotIndices[c]];
+                        spanTop    = (std::min)(spanTop, cs.rect.top);
+                        spanBottom = (std::max)(spanBottom, cs.rect.bottom);
+                        const bool hasItem     = (cs.itemId != 0);
+                        const bool matchedItem = searchActive && hasItem && MatchesSearchTokens(cs.itemId, searchTokens);
+                        const bool dimSlot     = searchActive && hasItem && !matchedItem;
+                        if (!dimSlot) anyUndimmed = true;
+                    }
+
+                    if (spanRight > scissor.left && spanLeft < scissor.right &&
+                        spanBottom > scissor.top && spanTop < scissor.bottom) {
+                        const D3DCOLOR cornerTint = anyUndimmed ? 0xFFFFFFFFu : 0x88999999u;
+                        ui::Renderer::DrawSlotLockSpanFrame(
+                            dev,
+                            static_cast<float>(spanLeft),
+                            static_cast<float>(spanTop),
+                            static_cast<float>(spanRight - spanLeft),
+                            static_cast<float>(spanBottom - spanTop),
+                            endK > k,
+                            cornerTint);
+                    }
+
+                    k = endK + 1;
+                }
+            }
+
+            // Redraw stack counts above lock corners/clasps and draw edit-mode hover highlights.
+            for (const auto& s : st.slots) {
+                if (s.rect.right <= scissor.left || s.rect.left >= scissor.right ||
+                    s.rect.bottom <= scissor.top || s.rect.top >= scissor.bottom) {
+                    continue;
+                }
+
+                const bool locked      = SlotLockManager::IsLocked(ctype, s.bagId, s.slotIdx);
+                const bool hovered     = st.editMode && ptrInsidePanel && s.rect.contains(mx, my);
+                const bool hasItem     = (s.itemId != 0);
+                const bool matchedItem = searchActive && hasItem && MatchesSearchTokens(s.itemId, searchTokens);
+                const bool dimSlot     = searchActive && hasItem && !matchedItem;
+
+                const float sx = static_cast<float>(s.rect.left);
+                const float sy = static_cast<float>(s.rect.top);
+                const float sw = static_cast<float>(s.rect.width());
+                const float sh = static_cast<float>(s.rect.height());
+
+                if (locked && s.stackCount > 0) {
+                    const D3DCOLOR numTint = dimSlot ? 0x99CCCCCCu : 0xFFFFFFFFu;
+                    ui::Renderer::DrawStackCount(dev, s.stackCount, sx + sw - 1.0f, sy + sh, numTint);
                 }
 
                 if (hovered) {

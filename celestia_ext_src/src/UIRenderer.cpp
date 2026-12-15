@@ -130,6 +130,10 @@ IDirect3DTexture9* GetOrCreateRowLockAtlas(IDirect3DDevice9* dev) {
     for (int c = 0; c < 4; ++c) {
         BlitSpriteToAtlas(lr, c * 14, 36, kSlotLockCorners[c], kSlotCornerSize, kSlotCornerSize);
     }
+    // 2 slot-lock 18x5 centered clasp ornaments at y=50, x=0 / 20
+    for (int c = 0; c < 2; ++c) {
+        BlitSpriteToAtlas(lr, c * 20, 50, kSlotLockClasps[c], kSlotClaspWidth, kSlotClaspHeight);
+    }
     tex->UnlockRect(0);
     celog::Write("RowLockAtlas created cleanly (64x64)");
     g_rowLockAtlas = tex;
@@ -556,6 +560,11 @@ void Renderer::DrawRowLockButtonSprite(IDirect3DDevice9* dev, float x, float y,
 }
 
 void Renderer::DrawSlotLockCorners(IDirect3DDevice9* dev, float x, float y, float w, float h, D3DCOLOR tint) {
+    DrawSlotLockSpanFrame(dev, x, y, w, h, false, tint);
+}
+
+void Renderer::DrawSlotLockSpanFrame(IDirect3DDevice9* dev, float x, float y, float w, float h,
+                                     bool withCenterClasps, D3DCOLOR tint) {
     if (!dev || w < static_cast<float>(kSlotCornerSize) || h < static_cast<float>(kSlotCornerSize)) return;
 
     const float cs = static_cast<float>(kSlotCornerSize);
@@ -566,11 +575,24 @@ void Renderer::DrawSlotLockCorners(IDirect3DDevice9* dev, float x, float y, floa
         {x + w - cs, y + h - cs},
     };
 
+    const bool drawClasps = withCenterClasps &&
+                            w >= static_cast<float>(kSlotClaspWidth + 16) &&
+                            h >= static_cast<float>(kSlotClaspHeight * 2);
+    const float claspX = static_cast<float>(static_cast<int>(x) + (static_cast<int>(w) - kSlotClaspWidth + 1) / 2);
+    const float claspTopY = y;
+    const float claspBotY = y + h - static_cast<float>(kSlotClaspHeight);
+
     IDirect3DTexture9* atlas = GetOrCreateRowLockAtlas(dev);
     if (atlas) {
         for (int c = 0; c < 4; ++c) {
             DrawAtlasQuad(dev, atlas, 64.0f, coords[c][0], coords[c][1],
                           c * 14, 36, kSlotCornerSize, kSlotCornerSize, tint);
+        }
+        if (drawClasps) {
+            DrawAtlasQuad(dev, atlas, 64.0f, claspX, claspTopY,
+                          0, 50, kSlotClaspWidth, kSlotClaspHeight, tint);
+            DrawAtlasQuad(dev, atlas, 64.0f, claspX, claspBotY,
+                          20, 50, kSlotClaspWidth, kSlotClaspHeight, tint);
         }
         return;
     }
@@ -578,6 +600,10 @@ void Renderer::DrawSlotLockCorners(IDirect3DDevice9* dev, float x, float y, floa
     for (int c = 0; c < 4; ++c) {
         DrawPixelSpriteFallback(dev, coords[c][0], coords[c][1], kSlotLockCorners[c],
                                 kSlotCornerSize, kSlotCornerSize);
+    }
+    if (drawClasps) {
+        DrawPixelSpriteFallback(dev, claspX, claspTopY, kSlotLockClasps[0], kSlotClaspWidth, kSlotClaspHeight);
+        DrawPixelSpriteFallback(dev, claspX, claspBotY, kSlotLockClasps[1], kSlotClaspWidth, kSlotClaspHeight);
     }
 }
 
