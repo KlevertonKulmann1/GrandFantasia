@@ -42,16 +42,6 @@ bool IsSupportedContainerType(int containerType) {
     return containerType == 0 || containerType == 4 || containerType == 8;
 }
 
-size_t GetBagMapHeadOffset(int containerType) {
-    // Returns offset to MSVC8 std::map::_Myhead (sentinel node) inside CItemContainerMgr.
-    switch (containerType) {
-        case 0:  return 0x04; // Player inventory (map at +0x00, _Myhead at +0x04)
-        case 8:  return 0x10; // Sprite inventory (map at +0x0C, _Myhead at +0x10)
-        case 4:  return 0x28; // Bank / Storage   (map at +0x24, _Myhead at +0x28)
-        default: return 0;
-    }
-}
-
 void CollectBagsInOrder(const gf::BagMapNode* node,
                         const gf::BagMapNode* sentinel,
                         std::vector<const gf::BagMapNode*>& outNodes,
@@ -64,7 +54,7 @@ void CollectBagsInOrder(const gf::BagMapNode* node,
 
 std::vector<UnlockedSlot> CollectUnlockedSlots(uint8_t* mgr, int containerType) {
     std::vector<UnlockedSlot> out;
-    const size_t headOff = GetBagMapHeadOffset(containerType);
+    const size_t headOff = gf::GetBagMapHeadOffset(containerType);
     if (headOff == 0) return out;
 
     const auto* sentinel = *reinterpret_cast<const gf::BagMapNode* const*>(mgr + headOff);

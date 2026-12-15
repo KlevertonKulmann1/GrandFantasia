@@ -17,6 +17,8 @@ public:
     static void DrawGradientRectV(IDirect3DDevice9* dev, float x, float y, float w, float h, D3DCOLOR topColor, D3DCOLOR bottomColor);
     static void DrawRectOutline(IDirect3DDevice9* dev, float x, float y, float w, float h, D3DCOLOR color, float thickness = 1.0f);
     static void DrawLockIcon(IDirect3DDevice9* dev, float x, float y, D3DCOLOR bodyColor, D3DCOLOR shackleColor);
+    static void DrawSearchIcon(IDirect3DDevice9* dev, float x, float y, D3DCOLOR color);
+    static void DrawClearIcon(IDirect3DDevice9* dev, float x, float y, D3DCOLOR color);
     static void DrawLockButtonSprite(IDirect3DDevice9* dev, float x, float y, bool active, bool hovered, bool pressed);
     static void DrawTextLabel(IDirect3DDevice9* dev, const wchar_t* text, float x, float y, D3DCOLOR color, bool bold = false, bool shadow = true);
     static void MeasureTextLabel(const wchar_t* text, bool bold, int& outW, int& outH);
