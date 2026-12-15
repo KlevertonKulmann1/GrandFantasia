@@ -4,11 +4,13 @@
 #include "HookEngine.hpp"
 #include "LockButtonSprites.hpp"
 #include "Logger.hpp"
+#include "RowLockSprites.hpp"
 #include "SlotLockManager.hpp"
 #include "UIRenderer.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -32,6 +34,7 @@ struct PanelConfig {
     int            anchorWid;
     AnchorSide     anchorSide;
     int            anchorGap;
+    AnchorSide     rowTabSide;
     bool           hasSearchBar;
     int            searchHelpWid;
     int            searchMinTitleGap;
@@ -40,16 +43,28 @@ struct PanelConfig {
 };
 
 constexpr std::array<PanelConfig, 3> kPanels = {{
-    { 0, gf::addr::g_pInventoryUI,    0xB0, true,  7000, AnchorSide::Left,  4, true,  9000,  88, 184, L"Mochila e Sprite"  },
-    { 8, gf::addr::g_pElfInventoryUI, 0xB0, false,    0, AnchorSide::Left,  0, false,    0,   0,   0, L"Mochila do Sprite" },
-    { 4, gf::addr::g_pStorageUI,      0xBC, true,  7000, AnchorSide::Right, 4, true,  9000,  72, 150, L"Banco"             },
+    { 0, gf::addr::g_pInventoryUI,    0xB0, true,  7000, AnchorSide::Left,  4, AnchorSide::Right, true,  9000,  88, 184, L"Mochila e Sprite"  },
+    { 8, gf::addr::g_pElfInventoryUI, 0xB0, false,    0, AnchorSide::Left,  0, AnchorSide::Left,  false,    0,   0,   0, L"Mochila do Sprite" },
+    { 4, gf::addr::g_pStorageUI,      0xBC, true,  7000, AnchorSide::Right, 4, AnchorSide::Left,  true,  9000,  72, 150, L"Banco"             },
 }};
 
+constexpr size_t kMaxTrackedRows = 24;
+
 struct VisibleSlotRect {
-    uint16_t    bagId   = 0;
-    uint16_t    slotIdx = 0;
-    uint32_t    itemId  = 0;
+    uint16_t    bagId      = 0;
+    uint16_t    slotIdx    = 0;
+    uint32_t    itemId     = 0;
+    uint16_t    stackCount = 0;
     gf::RectI32 rect{};
+};
+
+struct VisibleSlotRow {
+    int32_t             top       = 0;
+    int32_t             bottom    = 0;
+    bool                allLocked = false;
+    gf::RectI32         drawRect{};
+    gf::RectI32         hitRect{};
+    std::vector<size_t> slotIndices;
 };
 
 struct PanelRuntimeState {
@@ -57,11 +72,13 @@ struct PanelRuntimeState {
     bool                         hasButton = false;
     bool                         hasSearch = false;
     bool                         editMode  = false;
+    gf::RectI32                  winRect{};
     gf::RectI32                  panelRect{};
     gf::RectI32                  btnRect{};
     gf::RectI32                  searchRect{};
     gf::RectI32                  searchClearRect{};
     std::vector<VisibleSlotRect> slots;
+    std::vector<VisibleSlotRow>  rows;
     std::vector<gf::RectI32>     occluders;
     std::vector<gf::RectI32>     visibleClips;
 };
@@ -74,11 +91,16 @@ struct SearchBoxState {
 std::mutex                              g_uiMutex;
 std::array<PanelRuntimeState, 3>        g_panelStates{};
 std::array<SearchBoxState, 3>           g_searchStates{};
+std::array<std::array<float, kMaxTrackedRows>, 3> g_rowSlideAnim{};
+std::array<bool, 3>                     g_panelWasVisible{};
+DWORD                                   g_lastAnimTick      = 0;
 int                                     g_focusedSearchIdx  = -1;
 std::unordered_map<uint32_t, std::wstring> g_itemNameCache;
 bool                                    g_brushActive       = false;
 int                                     g_brushPanelIdx     = -1;
 int                                     g_pressedBtnIdx     = -1;
+int                                     g_pressedRowPanelIdx = -1;
+int                                     g_pressedRowIdx     = -1;
 bool                                    g_brushTargetState  = true;
 bool                                    g_swallowNextLBtnUp = false;
 bool                                    g_swallowNextRBtnUp = false;
@@ -128,6 +150,39 @@ bool FindSlotInPanel(const PanelRuntimeState& st, int32_t x, int32_t y, VisibleS
         }
     }
     return false;
+}
+
+bool FindRowTabInPanel(const PanelRuntimeState& st, int32_t x, int32_t y, size_t& outRowIdx) {
+    if (!st.visible || st.winRect.contains(x, y) || IsPointOccluded(st, x, y)) {
+        return false;
+    }
+    for (size_t r = 0; r < st.rows.size(); ++r) {
+        if (st.rows[r].hitRect.contains(x, y)) {
+            outRowIdx = r;
+            return true;
+        }
+    }
+    return false;
+}
+
+void ComputeRowTabRects(const PanelConfig& cfg, const gf::RectI32& winRect, VisibleSlotRow& row, float slideT) {
+    constexpr int32_t kPeekPx = 7;
+    constexpr int32_t kFullPx = 15; // Leaves 1px behind the window border so there is no gap.
+    const float clamped = (std::max)(0.0f, (std::min)(1.0f, slideT));
+    const int32_t exposed = kPeekPx + static_cast<int32_t>(std::lround(clamped * static_cast<float>(kFullPx - kPeekPx)));
+    const int32_t rowH    = row.bottom - row.top;
+    const int32_t tabTop  = row.top + (rowH - ui::kRowLockBtnHeight) / 2;
+    const int32_t tabBot  = tabTop + ui::kRowLockBtnHeight;
+
+    if (cfg.rowTabSide == AnchorSide::Right) {
+        const int32_t tabRight = winRect.right + exposed;
+        row.drawRect = { tabRight - ui::kRowLockBtnWidth, tabTop, tabRight, tabBot };
+        row.hitRect  = { winRect.right, tabTop, tabRight, tabBot };
+    } else {
+        const int32_t tabLeft = winRect.left - exposed;
+        row.drawRect = { tabLeft, tabTop, tabLeft + ui::kRowLockBtnWidth, tabBot };
+        row.hitRect  = { tabLeft, tabTop, winRect.left, tabBot };
+    }
 }
 
 wchar_t FoldLatinChar(wchar_t ch) {
@@ -312,6 +367,11 @@ void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& out
     if (gf::IsValidPtr(simpleTip)) {
         tryAddTooltipWnd(gf::GetBaseWndRoot(simpleTip));
     }
+
+    uint8_t* dragMgr = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pDragMgr);
+    if (gf::IsValidPtr(dragMgr) && *reinterpret_cast<const uint8_t*>(dragMgr + 0x04) != 0) {
+        tryAddTooltipWnd(*reinterpret_cast<uint8_t* const*>(dragMgr + 0x0C));
+    }
 }
 
 void DrawTooltip(IDirect3DDevice9* dev, const gf::RectI32& anchor, const wchar_t* panelTitle, bool active) {
@@ -370,6 +430,51 @@ void DrawTooltip(IDirect3DDevice9* dev, const gf::RectI32& anchor, const wchar_t
 void DrawSpriteLockButton(IDirect3DDevice9* dev, const gf::RectI32& r, bool active, bool hovered, bool pressed) {
     ui::Renderer::DrawLockButtonSprite(
         dev, static_cast<float>(r.left), static_cast<float>(r.top), active, hovered, pressed);
+}
+
+void DrawRowTooltip(IDirect3DDevice9* dev,
+                    const gf::RectI32& anchor,
+                    AnchorSide side,
+                    size_t rowNumber,
+                    bool allLocked) {
+    wchar_t header[64]{};
+    std::swprintf(header, 64, L"Linha %u (%ls)",
+                  static_cast<unsigned>(rowNumber),
+                  allLocked ? L"Travada" : L"Destravada");
+    const wchar_t* line2 = allLocked
+        ? L"Clique para destravar todos os slots desta linha."
+        : L"Clique para travar todos os slots desta linha.";
+
+    int w1 = 0, h1 = 0, w2 = 0, h2 = 0;
+    ui::Renderer::MeasureTextLabel(header, true, w1, h1);
+    ui::Renderer::MeasureTextLabel(line2, false, w2, h2);
+
+    const int padX = 8;
+    const int padY = 6;
+    const int tipW = (std::max)(w1, w2) + padX * 2;
+    const int tipH = h1 + h2 + padY * 2 + 2;
+
+    int vpW = 1024, vpH = 768;
+    dx9::GetViewportSize(vpW, vpH);
+
+    int x = (side == AnchorSide::Right) ? (anchor.right + 6) : (anchor.left - tipW - 6);
+    if (x + tipW > vpW - 4) x = anchor.left - tipW - 6;
+    if (x < 4) x = anchor.right + 6;
+    if (x + tipW > vpW - 4) x = vpW - tipW - 4;
+
+    int y = anchor.top + (anchor.height() - tipH) / 2;
+    if (y < 4) y = 4;
+    if (y + tipH > vpH - 4) y = vpH - tipH - 4;
+
+    const float fx = static_cast<float>(x);
+    const float fy = static_cast<float>(y);
+    const float fw = static_cast<float>(tipW);
+    const float fh = static_cast<float>(tipH);
+
+    ui::Renderer::DrawFilledRect(dev, fx, fy, fw, fh, 0xEE181410);
+    ui::Renderer::DrawRectOutline(dev, fx, fy, fw, fh, 0xFFC8A055, 1.0f);
+    ui::Renderer::DrawTextLabel(dev, header, fx + padX, fy + padY, 0xFFFFD875, true);
+    ui::Renderer::DrawTextLabel(dev, line2, fx + padX, fy + padY + static_cast<float>(h1 + 2), 0xFFF2EAD8, false);
 }
 
 void DrawSearchBar(IDirect3DDevice9* dev,
@@ -461,12 +566,14 @@ void DrawSearchBar(IDirect3DDevice9* dev,
 
 void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState& out) {
     out.slots.clear();
+    out.rows.clear();
     out.occluders.clear();
     out.visibleClips.clear();
     out.hasButton = false;
     out.hasSearch = false;
     out.visible   = false;
-    out.panelRect = {};
+    out.winRect         = {};
+    out.panelRect       = {};
     out.searchRect      = {};
     out.searchClearRect = {};
 
@@ -478,7 +585,8 @@ void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState
     }
 
     out.visible = true;
-    gf::GetBaseWndRect(root, out.panelRect);
+    gf::GetBaseWndRect(root, out.winRect);
+    out.panelRect = out.winRect;
 
     if (cfg.hasSearchBar) {
         uint8_t* helpWnd = gf::GetChildWnd(root, cfg.searchHelpWid);
@@ -548,15 +656,54 @@ void CollectPanelRuntime(uint8_t* mgr, const PanelConfig& cfg, PanelRuntimeState
                 continue;
             }
 
-            const uint8_t* itemPtr = gf::GetSlotItemPtr(mgr, cfg.containerType, bagId, slotIdx);
-            const uint32_t itemId  = gf::GetItemId(itemPtr);
+            const uint8_t* itemPtr    = gf::GetSlotItemPtr(mgr, cfg.containerType, bagId, slotIdx);
+            const uint32_t itemId     = gf::GetItemId(itemPtr);
+            const uint16_t stackCount = (itemId != 0) ? gf::GetSlotDisplayCount(slotWnd) : 0;
 
-            out.slots.push_back({bagId, slotIdx, itemId, r});
+            out.slots.push_back({bagId, slotIdx, itemId, stackCount, r});
             out.panelRect.left   = (std::min)(out.panelRect.left, r.left);
             out.panelRect.top    = (std::min)(out.panelRect.top, r.top);
             out.panelRect.right  = (std::max)(out.panelRect.right, r.right);
             out.panelRect.bottom = (std::max)(out.panelRect.bottom, r.bottom);
         }
+    }
+
+    // Group visible slots by visual row (top coordinate within 4px tolerance).
+    for (size_t sIdx = 0; sIdx < out.slots.size(); ++sIdx) {
+        const auto& s = out.slots[sIdx];
+        VisibleSlotRow* matchedRow = nullptr;
+        for (auto& row : out.rows) {
+            if (std::abs(row.top - s.rect.top) <= 4) {
+                matchedRow = &row;
+                break;
+            }
+        }
+        if (!matchedRow) {
+            out.rows.emplace_back();
+            matchedRow = &out.rows.back();
+            matchedRow->top    = s.rect.top;
+            matchedRow->bottom = s.rect.bottom;
+        } else {
+            matchedRow->top    = (std::min)(matchedRow->top, s.rect.top);
+            matchedRow->bottom = (std::max)(matchedRow->bottom, s.rect.bottom);
+        }
+        matchedRow->slotIndices.push_back(sIdx);
+    }
+
+    std::sort(out.rows.begin(), out.rows.end(), [](const VisibleSlotRow& a, const VisibleSlotRow& b) {
+        return a.top < b.top;
+    });
+
+    for (auto& row : out.rows) {
+        bool all = !row.slotIndices.empty();
+        for (size_t sIdx : row.slotIndices) {
+            const auto& s = out.slots[sIdx];
+            if (!SlotLockManager::IsLocked(cfg.containerType, s.bagId, s.slotIdx)) {
+                all = false;
+                break;
+            }
+        }
+        row.allLocked = all;
     }
 
     CollectOccludingRectsAbove(root, out.occluders);
@@ -583,11 +730,13 @@ void __cdecl HookedUpdateMouseButtons() {
     const bool rmbDown = (diMouse[0xA1] != 0);
 
     bool overButton    = false;
+    bool overRowTab    = false;
     bool overSearchBar = false;
     bool overEditSlot  = false;
     bool overAnySlot   = false;
     bool brushActive   = false;
     bool searchFocused = false;
+    const bool dragging = gf::IsUiDragging();
     {
         std::lock_guard<std::mutex> lock(g_uiMutex);
         const int32_t rawX = *reinterpret_cast<const int32_t*>(gf::addr::g_mouseCursorX);
@@ -604,6 +753,10 @@ void __cdecl HookedUpdateMouseButtons() {
             if (!st.visible) continue;
             if (st.hasButton && st.btnRect.contains(vpX, vpY) && !IsPointOccluded(st, vpX, vpY)) {
                 overButton = true;
+            }
+            size_t dummyRow = 0;
+            if (!dragging && !brushActive && FindRowTabInPanel(st, vpX, vpY, dummyRow)) {
+                overRowTab = true;
             }
             if (st.hasSearch && st.searchRect.contains(vpX, vpY) && !IsPointOccluded(st, vpX, vpY)) {
                 overSearchBar = true;
@@ -625,11 +778,10 @@ void __cdecl HookedUpdateMouseButtons() {
         }
     }
 
-    const bool dragging = gf::IsUiDragging();
     const bool altHeld  = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
 
-    const bool wantSuppressLmb = overButton || overSearchBar || brushActive || (overEditSlot && !dragging);
-    const bool wantSuppressRmb = overSearchBar || brushActive || (overEditSlot && !dragging);
+    const bool wantSuppressLmb = overButton || overRowTab || overSearchBar || brushActive || (overEditSlot && !dragging);
+    const bool wantSuppressRmb = overRowTab || overSearchBar || brushActive || (overEditSlot && !dragging);
     const bool wantSuppressMmb = brushActive || (overEditSlot && !dragging) || (altHeld && overAnySlot && !dragging);
 
     if (!lmbDown) {
@@ -698,15 +850,20 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
             st.hasSearch = false;
             st.editMode  = false;
             st.slots.clear();
+            st.rows.clear();
             st.occluders.clear();
             st.visibleClips.clear();
+            g_panelWasVisible[i] = false;
+            g_rowSlideAnim[i].fill(0.0f);
             g_searchStates[i].query.clear();
             g_searchStates[i].caretPos = 0;
         }
-        g_focusedSearchIdx = -1;
-        g_brushActive      = false;
-        g_brushPanelIdx    = -1;
-        g_pressedBtnIdx    = -1;
+        g_focusedSearchIdx   = -1;
+        g_brushActive        = false;
+        g_brushPanelIdx      = -1;
+        g_pressedBtnIdx      = -1;
+        g_pressedRowPanelIdx = -1;
+        g_pressedRowIdx      = -1;
         return;
     }
 
@@ -742,22 +899,97 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
     int32_t mx = -1, my = -1;
     bool brushActive = false;
     int pressedBtnIdx = -1;
+    int pressedRowPanelIdx = -1;
+    int pressedRowIdx = -1;
+    int hoveredRowPanelIdx = -1;
+    int hoveredRowIdx = -1;
     int focusedSearchIdx = -1;
     std::array<SearchBoxState, 3> localSearchStates{};
+    const bool uiDragging = gf::IsUiDragging();
     {
         std::lock_guard<std::mutex> lock(g_uiMutex);
+        mx               = g_mouseX;
+        my               = g_mouseY;
+        brushActive      = g_brushActive;
+        pressedBtnIdx    = g_pressedBtnIdx;
+        pressedRowPanelIdx = g_pressedRowPanelIdx;
+        pressedRowIdx    = g_pressedRowIdx;
+        focusedSearchIdx = g_focusedSearchIdx;
+
+        const DWORD nowTick = GetTickCount();
+        float dt = (g_lastAnimTick != 0 && (nowTick - g_lastAnimTick) < 1000u)
+            ? static_cast<float>(nowTick - g_lastAnimTick) * 0.001f
+            : 0.016f;
+        if (dt > 0.05f) dt = 0.05f;
+        g_lastAnimTick = nowTick;
+
         for (size_t i = 0; i < kPanels.size(); ++i) {
-            g_panelStates[i].visible         = localStates[i].visible;
-            g_panelStates[i].hasButton       = localStates[i].hasButton;
-            g_panelStates[i].hasSearch       = localStates[i].hasSearch;
-            g_panelStates[i].panelRect       = localStates[i].panelRect;
-            g_panelStates[i].btnRect         = localStates[i].btnRect;
-            g_panelStates[i].searchRect      = localStates[i].searchRect;
-            g_panelStates[i].searchClearRect = localStates[i].searchClearRect;
-            g_panelStates[i].slots           = localStates[i].slots;
-            g_panelStates[i].occluders       = localStates[i].occluders;
-            g_panelStates[i].visibleClips    = localStates[i].visibleClips;
-            if (!localStates[i].visible) {
+            auto& st = localStates[i];
+            const bool justOpened = st.visible && !g_panelWasVisible[i];
+            g_panelWasVisible[i] = st.visible;
+
+            if (st.visible) {
+                for (size_t r = 0; r < st.rows.size(); ++r) {
+                    const float prevT = (r < kMaxTrackedRows)
+                        ? (justOpened ? (st.rows[r].allLocked ? 1.0f : 0.0f) : g_rowSlideAnim[i][r])
+                        : (st.rows[r].allLocked ? 1.0f : 0.0f);
+                    ComputeRowTabRects(kPanels[i], st.winRect, st.rows[r], prevT);
+                }
+                for (size_t r = 0; r < st.rows.size(); ++r) {
+                    const bool isHovered = !uiDragging && !brushActive &&
+                                           !st.winRect.contains(mx, my) &&
+                                           !IsPointOccluded(st, mx, my) &&
+                                           st.rows[r].hitRect.contains(mx, my);
+                    const bool isPressed = (pressedRowPanelIdx == static_cast<int>(i)) &&
+                                           (pressedRowIdx == static_cast<int>(r));
+                    if (isHovered && hoveredRowPanelIdx < 0) {
+                        hoveredRowPanelIdx = static_cast<int>(i);
+                        hoveredRowIdx      = static_cast<int>(r);
+                    }
+                    const float target = (st.rows[r].allLocked || isHovered || isPressed) ? 1.0f : 0.0f;
+                    float slideT = target;
+                    if (r < kMaxTrackedRows) {
+                        if (justOpened) {
+                            g_rowSlideAnim[i][r] = target;
+                        } else {
+                            const float cur  = g_rowSlideAnim[i][r];
+                            const float step = dt * 9.5f;
+                            if (cur < target) {
+                                g_rowSlideAnim[i][r] = (std::min)(target, cur + step);
+                            } else if (cur > target) {
+                                g_rowSlideAnim[i][r] = (std::max)(target, cur - step);
+                            }
+                        }
+                        slideT = g_rowSlideAnim[i][r];
+                    }
+                    ComputeRowTabRects(kPanels[i], st.winRect, st.rows[r], slideT);
+                }
+                if (st.rows.size() < kMaxTrackedRows) {
+                    for (size_t r = st.rows.size(); r < kMaxTrackedRows; ++r) {
+                        g_rowSlideAnim[i][r] = 0.0f;
+                    }
+                }
+            } else {
+                g_rowSlideAnim[i].fill(0.0f);
+                if (g_pressedRowPanelIdx == static_cast<int>(i)) {
+                    g_pressedRowPanelIdx = -1;
+                    g_pressedRowIdx      = -1;
+                }
+            }
+
+            g_panelStates[i].visible         = st.visible;
+            g_panelStates[i].hasButton       = st.hasButton;
+            g_panelStates[i].hasSearch       = st.hasSearch;
+            g_panelStates[i].winRect         = st.winRect;
+            g_panelStates[i].panelRect       = st.panelRect;
+            g_panelStates[i].btnRect         = st.btnRect;
+            g_panelStates[i].searchRect      = st.searchRect;
+            g_panelStates[i].searchClearRect = st.searchClearRect;
+            g_panelStates[i].slots           = st.slots;
+            g_panelStates[i].rows            = st.rows;
+            g_panelStates[i].occluders       = st.occluders;
+            g_panelStates[i].visibleClips    = st.visibleClips;
+            if (!st.visible) {
                 g_panelStates[i].editMode = false;
                 g_searchStates[i].query.clear();
                 g_searchStates[i].caretPos = 0;
@@ -784,11 +1016,9 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
             localStates[i].editMode = g_panelStates[i].editMode;
             localSearchStates[i]    = g_searchStates[i];
         }
-        mx               = g_mouseX;
-        my               = g_mouseY;
-        brushActive      = g_brushActive;
-        pressedBtnIdx    = g_pressedBtnIdx;
-        focusedSearchIdx = g_focusedSearchIdx;
+        pressedRowPanelIdx = g_pressedRowPanelIdx;
+        pressedRowIdx      = g_pressedRowIdx;
+        focusedSearchIdx   = g_focusedSearchIdx;
     }
 
     // Pass 1: Draw slot overlays, search dim/highlights, search bars, and buttons clipped by higher-Z game windows.
@@ -850,13 +1080,11 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
                 }
 
                 if (locked) {
-                    if (!dimSlot) {
-                        ui::Renderer::DrawFilledRect(dev, sx + 1.0f, sy + 1.0f, sw - 2.0f, sh - 2.0f, 0x2AFFB830);
-                        ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0xDDFFC23D, 1.0f);
-                        ui::Renderer::DrawLockIcon(dev, sx + sw - 10.0f, sy + 1.0f, 0xFFFFC83D, 0xFFFFF2BD);
-                    } else {
-                        ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0x99AA8228, 1.0f);
-                        ui::Renderer::DrawLockIcon(dev, sx + sw - 10.0f, sy + 1.0f, 0xAAA07E28, 0xAACCC090);
+                    const D3DCOLOR cornerTint = dimSlot ? 0x88999999u : 0xFFFFFFFFu;
+                    ui::Renderer::DrawSlotLockCorners(dev, sx, sy, sw, sh, cornerTint);
+                    if (s.stackCount > 0) {
+                        const D3DCOLOR numTint = dimSlot ? 0x99CCCCCCu : 0xFFFFFFFFu;
+                        ui::Renderer::DrawStackCount(dev, s.stackCount, sx + sw - 1.0f, sy + sh, numTint);
                     }
                 } else if (matchedItem) {
                     ui::Renderer::DrawRectOutline(dev, sx, sy, sw, sh, 0xCCFFE27Au, 1.0f);
@@ -880,13 +1108,55 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
                               searchFocused, searchHovered, searchClearHovered);
             }
         }
+
+        // Row lock tabs protrude from behind winRect and stay clipped by winRect + occluders.
+        const bool mirrorRowTab = (kPanels[i].rowTabSide == AnchorSide::Left);
+        for (size_t r = 0; r < st.rows.size(); ++r) {
+            const auto& row = st.rows[r];
+            std::vector<gf::RectI32> tabClips;
+            tabClips.push_back(row.drawRect);
+            SubtractRectFromList(tabClips, st.winRect);
+            for (const auto& occ : st.occluders) {
+                SubtractRectFromList(tabClips, occ);
+                if (tabClips.empty()) break;
+            }
+            if (tabClips.empty()) continue;
+
+            const bool rowHovered = (hoveredRowPanelIdx == static_cast<int>(i)) &&
+                                    (hoveredRowIdx == static_cast<int>(r));
+            const bool rowPressed = (pressedRowPanelIdx == static_cast<int>(i)) &&
+                                    (pressedRowIdx == static_cast<int>(r));
+
+            for (const auto& clip : tabClips) {
+                RECT scissor{};
+                scissor.left   = (std::max)(0, static_cast<int>(clip.left));
+                scissor.top    = (std::max)(0, static_cast<int>(clip.top));
+                scissor.right  = (std::min)(vpW, static_cast<int>(clip.right));
+                scissor.bottom = (std::min)(vpH, static_cast<int>(clip.bottom));
+                if (scissor.right <= scissor.left || scissor.bottom <= scissor.top) continue;
+
+                dev->SetScissorRect(&scissor);
+                ui::Renderer::DrawRowLockButtonSprite(
+                    dev,
+                    static_cast<float>(row.drawRect.left),
+                    static_cast<float>(row.drawRect.top),
+                    row.allLocked, rowHovered, rowPressed, mirrorRowTab);
+            }
+        }
         dev->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
     }
 
     // Pass 2: Draw tooltip on top of all panels.
-    if (hoveredBtnIdx >= 0 && !brushActive && !gf::IsUiDragging()) {
+    if (hoveredBtnIdx >= 0 && !brushActive && !uiDragging) {
         const auto idx = static_cast<size_t>(hoveredBtnIdx);
         DrawTooltip(dev, localStates[idx].btnRect, kPanels[idx].title, localStates[idx].editMode);
+    } else if (hoveredRowPanelIdx >= 0 && hoveredRowIdx >= 0 && !brushActive && !uiDragging) {
+        const auto pIdx = static_cast<size_t>(hoveredRowPanelIdx);
+        const auto rIdx = static_cast<size_t>(hoveredRowIdx);
+        if (rIdx < localStates[pIdx].rows.size()) {
+            const auto& row = localStates[pIdx].rows[rIdx];
+            DrawRowTooltip(dev, row.hitRect, kPanels[pIdx].rowTabSide, rIdx + 1, row.allLocked);
+        }
     }
 }
 
@@ -906,16 +1176,20 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
             g_brushPanelIdx = -1;
             SlotLockManager::Save();
         }
-        g_focusedSearchIdx  = -1;
-        g_pressedBtnIdx     = -1;
-        g_swallowNextLBtnUp = false;
-        g_swallowNextRBtnUp = false;
-        g_swallowNextMBtnUp = false;
+        g_focusedSearchIdx   = -1;
+        g_pressedBtnIdx      = -1;
+        g_pressedRowPanelIdx = -1;
+        g_pressedRowIdx      = -1;
+        g_swallowNextLBtnUp  = false;
+        g_swallowNextRBtnUp  = false;
+        g_swallowNextMBtnUp  = false;
         return false;
     }
 
     if (msg == WM_LBUTTONUP) {
-        g_pressedBtnIdx = -1;
+        g_pressedBtnIdx      = -1;
+        g_pressedRowPanelIdx = -1;
+        g_pressedRowIdx      = -1;
         const bool wasBrush = g_brushActive;
         if (g_brushActive) {
             g_brushActive   = false;
@@ -1112,6 +1386,37 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
             }
         }
 
+        // 1b. Check per-row sliding lock tabs on the left/right edges of visible panels.
+        if (!gf::IsUiDragging()) {
+            for (size_t i = 0; i < kPanels.size(); ++i) {
+                const auto& st = g_panelStates[i];
+                size_t rowIdx = 0;
+                if (FindRowTabInPanel(st, g_mouseX, g_mouseY, rowIdx)) {
+                    if (msg == WM_LBUTTONDOWN) {
+                        const int ctype = kPanels[i].containerType;
+                        const auto& row = st.rows[rowIdx];
+                        const bool nextLocked = !row.allLocked;
+                        for (size_t sIdx : row.slotIndices) {
+                            if (sIdx < st.slots.size()) {
+                                const auto& slot = st.slots[sIdx];
+                                SlotLockManager::SetLocked(ctype, slot.bagId, slot.slotIdx, nextLocked, false);
+                            }
+                        }
+                        SlotLockManager::Save();
+                        if (g_brushActive) {
+                            g_brushActive   = false;
+                            g_brushPanelIdx = -1;
+                        }
+                    }
+                    g_pressedRowPanelIdx = static_cast<int>(i);
+                    g_pressedRowIdx      = static_cast<int>(rowIdx);
+                    g_swallowNextLBtnUp  = true;
+                    outResult = 0;
+                    return true;
+                }
+            }
+        }
+
         // 2. Check slot clicks in whichever panel currently has editMode active.
         if (!gf::IsUiDragging()) {
             for (size_t i = 0; i < kPanels.size(); ++i) {
@@ -1171,6 +1476,16 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
                     g_searchStates[i].caretPos = 0;
                     g_focusedSearchIdx = static_cast<int>(i);
                 }
+                g_swallowNextRBtnUp = true;
+                outResult = 0;
+                return true;
+            }
+        }
+
+        // Swallow right-clicks on row lock tabs so background UI does not react.
+        for (size_t i = 0; i < kPanels.size(); ++i) {
+            size_t dummyRow = 0;
+            if (FindRowTabInPanel(g_panelStates[i], g_mouseX, g_mouseY, dummyRow)) {
                 g_swallowNextRBtnUp = true;
                 outResult = 0;
                 return true;
