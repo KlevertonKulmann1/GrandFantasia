@@ -127,6 +127,11 @@ inline bool IsBaseWndVisible(const uint8_t* wnd) {
     return *reinterpret_cast<const uint8_t*>(wnd + 0x20) != 0;
 }
 
+inline void SetBaseWndVisible(uint8_t* wnd, bool visible) {
+    if (!IsValidPtr(wnd)) return;
+    *reinterpret_cast<uint8_t*>(wnd + 0x20) = visible ? 1u : 0u;
+}
+
 inline bool GetBaseWndRect(const uint8_t* wnd, RectI32& outRect) {
     if (!IsValidPtr(wnd)) return false;
     const uint8_t* prop = *reinterpret_cast<const uint8_t* const*>(wnd + 0x08);
@@ -146,6 +151,12 @@ inline uint32_t GetMaxSlotWindowIdAt(const uint8_t* uiObj, size_t offset) {
 inline uint16_t GetSlotDisplayCount(const uint8_t* slotWnd) {
     if (!IsValidPtr(slotWnd)) return 0;
     return *reinterpret_cast<const uint16_t*>(slotWnd + 0x70);
+}
+
+inline uint8_t* GetSlotCountTextWnd(uint8_t* slotWnd) {
+    if (!IsValidPtr(slotWnd)) return nullptr;
+    uint8_t* txtWnd = *reinterpret_cast<uint8_t* const*>(slotWnd + 0x3C);
+    return IsValidPtr(txtWnd) ? txtWnd : nullptr;
 }
 
 inline uint32_t GetInventoryMaxSlotWindowId(const uint8_t* inventoryUI) {
