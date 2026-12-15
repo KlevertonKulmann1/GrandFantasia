@@ -190,6 +190,9 @@ TextTexEntry GetOrCreateTextTexture(IDirect3DDevice9* dev, const wchar_t* text, 
 
     HFONT font = outlined ? g_fontStack : (bold ? g_fontBold : g_fontNormal);
     HGDIOBJ oldFont = SelectObject(hdc, font);
+    if (outlined) {
+        SetTextCharacterExtra(hdc, 2);
+    }
 
     RECT calcRc{0, 0, 0, 0};
     DrawTextW(hdc, text, -1, &calcRc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
