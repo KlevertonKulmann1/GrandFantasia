@@ -73,7 +73,7 @@
                 </ButtonNode>
             </BaseWndProperty>
 			<Style ParentNode="1" CtrlType="262144" />
-            <BaseWndProperty WindowID="30000" WindowText="" WindowLeft="42" WindowTop="178" WindowHeight="127" WindowWidth="34" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="30000" WindowText="" WindowLeft="42" WindowTop="178" WindowHeight="127" WindowWidth="34" Visible="0" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="uiobj02.dds">
                     <NorUV NorUVLeft="714" NorUVTop="869" NorUVWidth="127" NorUVHeight="34" />
                 </BackGroundMap>
@@ -85,7 +85,7 @@
                 </ButtonNode>
             </BaseWndProperty>
 			<Style ParentNode="1" CtrlType="262144" />
-            <BaseWndProperty WindowID="40000" WindowText="" WindowLeft="42" WindowTop="178" WindowHeight="127" WindowWidth="34" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="40000" WindowText="" WindowLeft="42" WindowTop="178" WindowHeight="127" WindowWidth="34" Visible="0" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="uiobj02.dds">
                     <NorUV NorUVLeft="714" NorUVTop="869" NorUVWidth="127" NorUVHeight="34" />
                 </BackGroundMap>
