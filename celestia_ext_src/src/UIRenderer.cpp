@@ -1,8 +1,11 @@
 #include "UIRenderer.hpp"
+#include "ColorPopoverSprites.hpp"
 #include "LockButtonSprites.hpp"
 #include "Logger.hpp"
 #include "RowLockSprites.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -44,6 +47,9 @@ IDirect3DTexture9*                             g_lockBtnAtlas = nullptr;
 bool                                           g_lockAtlasAttempted = false;
 IDirect3DTexture9*                             g_rowLockAtlas = nullptr;
 bool                                           g_rowLockAtlasAttempted = false;
+IDirect3DTexture9*                             g_colorPopoverAtlas = nullptr;
+bool                                           g_colorPopoverAtlasAttempted = false;
+uint16_t                                       g_borderHue = 0;
 HFONT g_fontNormal = nullptr;
 HFONT g_fontBold   = nullptr;
 HFONT g_fontStack  = nullptr;
@@ -75,12 +81,63 @@ IDirect3DTexture9* CreateBlankAtlasTexture(IDirect3DDevice9* dev, int size, D3DL
     return tex;
 }
 
-void BlitSpriteToAtlas(const D3DLOCKED_RECT& lr, int dstX0, int dstY0, const uint32_t* sprite, int w, int h) {
+float HueToRgbChannel(float p, float q, float t) {
+    if (t < 0.0f) t += 1.0f;
+    if (t > 1.0f) t -= 1.0f;
+    if (t < 1.0f / 6.0f) return p + (q - p) * 6.0f * t;
+    if (t < 0.5f)        return q;
+    if (t < 2.0f / 3.0f) return p + (q - p) * (2.0f / 3.0f - t) * 6.0f;
+    return p;
+}
+
+uint32_t HslToArgbBytes(float h, float s, float l, uint32_t alphaByte) {
+    const float q = (l < 0.5f) ? (l * (1.0f + s)) : (l + s - l * s);
+    const float p = 2.0f * l - q;
+    const auto toByte = [](float v) -> uint32_t {
+        const long iv = std::lround(v * 255.0f);
+        return static_cast<uint32_t>(iv < 0 ? 0 : (iv > 255 ? 255 : iv));
+    };
+    const uint32_t nr = toByte(HueToRgbChannel(p, q, h + 1.0f / 3.0f));
+    const uint32_t ng = toByte(HueToRgbChannel(p, q, h));
+    const uint32_t nb = toByte(HueToRgbChannel(p, q, h - 1.0f / 3.0f));
+    return (alphaByte << 24) | (nr << 16) | (ng << 8) | nb;
+}
+
+uint32_t RotateHueARGB(uint32_t argb, uint16_t hueDegrees) {
+    const uint32_t a = (argb >> 24) & 0xFFu;
+    if (hueDegrees == 0 || a == 0) return argb;
+
+    const float r = static_cast<float>((argb >> 16) & 0xFFu) / 255.0f;
+    const float g = static_cast<float>((argb >> 8)  & 0xFFu) / 255.0f;
+    const float b = static_cast<float>(argb & 0xFFu) / 255.0f;
+
+    const float maxC = (std::max)({r, g, b});
+    const float minC = (std::min)({r, g, b});
+    const float d    = maxC - minC;
+    if (d <= 0.0001f) return argb;
+
+    const float l = 0.5f * (maxC + minC);
+    const float s = (l > 0.5f) ? (d / (2.0f - maxC - minC)) : (d / (maxC + minC));
+    float h = 0.0f;
+    if (maxC == r) {
+        h = (g - b) / d + (g < b ? 6.0f : 0.0f);
+    } else if (maxC == g) {
+        h = (b - r) / d + 2.0f;
+    } else {
+        h = (r - g) / d + 4.0f;
+    }
+    h = std::fmod((h / 6.0f) + static_cast<float>(hueDegrees) / 360.0f, 1.0f);
+    if (h < 0.0f) h += 1.0f;
+
+    return HslToArgbBytes(h, s, l, a);
+}
+
+void BlitSpriteToAtlas(const D3DLOCKED_RECT& lr, int dstX0, int dstY0, const uint32_t* sprite, int w, int h, uint16_t hueDegrees = 0) {
     auto* dstRows = static_cast<uint8_t*>(lr.pBits);
     for (int y = 0; y < h; ++y) {
         auto* dst = reinterpret_cast<uint32_t*>(dstRows + (dstY0 + y) * lr.Pitch);
         for (int x = 0; x < w; ++x) {
-            dst[dstX0 + x] = sprite[y * w + x];
+            dst[dstX0 + x] = RotateHueARGB(sprite[y * w + x], hueDegrees);
         }
     }
 }
@@ -126,18 +183,73 @@ IDirect3DTexture9* GetOrCreateRowLockAtlas(IDirect3DDevice9* dev) {
                               kRowLockButtonSprites[row][col], kRowLockBtnWidth, kRowLockBtnHeight);
         }
     }
-    // 4 slot-lock 12x12 corner brackets at y=36, x=0 / 14 / 28 / 42
+    // 4 slot-lock 12x12 corner brackets at y=36, x=0 / 14 / 28 / 42 (Hue-rotated)
     for (int c = 0; c < 4; ++c) {
-        BlitSpriteToAtlas(lr, c * 14, 36, kSlotLockCorners[c], kSlotCornerSize, kSlotCornerSize);
+        BlitSpriteToAtlas(lr, c * 14, 36, kSlotLockCorners[c], kSlotCornerSize, kSlotCornerSize, g_borderHue);
     }
-    // 2 slot-lock 18x5 centered clasp ornaments at y=50, x=0 / 20
+    // 2 slot-lock 18x5 centered clasp ornaments at y=50, x=0 / 20 (Hue-rotated)
     for (int c = 0; c < 2; ++c) {
-        BlitSpriteToAtlas(lr, c * 20, 50, kSlotLockClasps[c], kSlotClaspWidth, kSlotClaspHeight);
+        BlitSpriteToAtlas(lr, c * 20, 50, kSlotLockClasps[c], kSlotClaspWidth, kSlotClaspHeight, g_borderHue);
     }
     tex->UnlockRect(0);
     celog::Write("RowLockAtlas created cleanly (64x64)");
     g_rowLockAtlas = tex;
     return g_rowLockAtlas;
+}
+
+IDirect3DTexture9* GetOrCreateColorPopoverAtlas(IDirect3DDevice9* dev) {
+    if (g_colorPopoverAtlas) return g_colorPopoverAtlas;
+    if (g_colorPopoverAtlasAttempted || !dev) return nullptr;
+    g_colorPopoverAtlasAttempted = true;
+
+    constexpr int kAtlasSize = 256;
+    D3DLOCKED_RECT lr{};
+    IDirect3DTexture9* tex = CreateBlankAtlasTexture(dev, kAtlasSize, lr, "ColorPopoverAtlas");
+    if (!tex) return nullptr;
+
+    // 1. Speech bubble background at (0, 0), 196x142
+    BlitSpriteToAtlas(lr, 0, 0, kPopoverBg, kPopoverBgWidth, kPopoverBgHeight);
+    // 2. Slider frame at (0, 144), 180x12
+    BlitSpriteToAtlas(lr, 0, 144, kPopoverSliderFrame, kPopoverSliderFrameWidth, kPopoverSliderFrameHeight);
+    // 3. Hue spectrum gradient masked by slider-mask at (0, 158), 172x8
+    auto* dstRows = static_cast<uint8_t*>(lr.pBits);
+    for (int py = 0; py < kPopoverSliderMaskHeight; ++py) {
+        auto* dst = reinterpret_cast<uint32_t*>(dstRows + (158 + py) * lr.Pitch);
+        for (int px = 0; px < kPopoverSliderMaskWidth; ++px) {
+            const uint8_t alpha = kPopoverSliderMaskAlpha[py * kPopoverSliderMaskWidth + px];
+            if (alpha == 0) {
+                dst[px] = 0;
+                continue;
+            }
+            const float h = std::fmod(
+                39.5f / 360.0f + static_cast<float>(px) / static_cast<float>(kPopoverSliderMaskWidth - 1),
+                1.0f);
+            dst[px] = HslToArgbBytes(h, 1.0f, 0.50f, static_cast<uint32_t>(alpha));
+        }
+    }
+    // 4. Close buttons (default/hover/pressed) at (198, 0 / 20 / 40), 18x18 each
+    for (int c = 0; c < 3; ++c) {
+        BlitSpriteToAtlas(lr, 198, c * 20, kPopoverCloseSprites[c], kPopoverCloseSize, kPopoverCloseSize);
+    }
+    // 5. Swatch frames (default/selected) at (198, 60 / 84), 22x22 each
+    for (int c = 0; c < 2; ++c) {
+        BlitSpriteToAtlas(lr, 198, 60 + c * 24, kPopoverSwatchFrames[c], kPopoverSwatchSize, kPopoverSwatchSize);
+    }
+    // 6. Slider thumb at (222, 60), 16x22
+    BlitSpriteToAtlas(lr, 222, 60, kPopoverSliderThumb, kPopoverSliderThumbWidth, kPopoverSliderThumbHeight);
+    // 7. White rounded swatch mask at (222, 84), 16x16 (vertex tint fills preset color)
+    for (int py = 0; py < kPopoverSwatchMaskSize; ++py) {
+        auto* dst = reinterpret_cast<uint32_t*>(dstRows + (84 + py) * lr.Pitch);
+        for (int px = 0; px < kPopoverSwatchMaskSize; ++px) {
+            const uint8_t alpha = kPopoverSwatchMaskAlpha[py * kPopoverSwatchMaskSize + px];
+            dst[222 + px] = (alpha > 0) ? ((static_cast<uint32_t>(alpha) << 24) | 0x00FFFFFFu) : 0u;
+        }
+    }
+
+    tex->UnlockRect(0);
+    celog::Write("ColorPopoverAtlas created cleanly (256x256)");
+    g_colorPopoverAtlas = tex;
+    return g_colorPopoverAtlas;
 }
 
 void EnsureFonts() {
@@ -449,6 +561,11 @@ void Renderer::OnLostDevice() {
         g_rowLockAtlas = nullptr;
     }
     g_rowLockAtlasAttempted = false;
+    if (g_colorPopoverAtlas) {
+        g_colorPopoverAtlas->Release();
+        g_colorPopoverAtlas = nullptr;
+    }
+    g_colorPopoverAtlasAttempted = false;
 }
 
 void Renderer::ReleaseAll() {
@@ -457,6 +574,22 @@ void Renderer::ReleaseAll() {
     if (g_fontNormal) { DeleteObject(g_fontNormal); g_fontNormal = nullptr; }
     if (g_fontBold)   { DeleteObject(g_fontBold);   g_fontBold   = nullptr; }
     if (g_fontStack)  { DeleteObject(g_fontStack);  g_fontStack  = nullptr; }
+}
+
+void Renderer::SetBorderHue(uint16_t hueDegrees) {
+    const uint16_t norm = static_cast<uint16_t>(hueDegrees % 360u);
+    if (g_borderHue == norm) return;
+    g_borderHue = norm;
+    if (g_rowLockAtlas) {
+        g_rowLockAtlas->Release();
+        g_rowLockAtlas = nullptr;
+    }
+    g_rowLockAtlasAttempted = false;
+    if (g_colorPopoverAtlas) {
+        g_colorPopoverAtlas->Release();
+        g_colorPopoverAtlas = nullptr;
+    }
+    g_colorPopoverAtlasAttempted = false;
 }
 
 void Renderer::DrawFilledRect(IDirect3DDevice9* dev, float x, float y, float w, float h, D3DCOLOR color) {
@@ -608,6 +741,63 @@ void Renderer::DrawSlotLockSpanFrame(IDirect3DDevice9* dev, float x, float y, fl
         DrawPixelSpriteFallback(dev, claspX, claspTopY, kSlotLockClasps[0], kSlotClaspWidth, kSlotClaspHeight);
         DrawPixelSpriteFallback(dev, claspX, claspBotY, kSlotLockClasps[1], kSlotClaspWidth, kSlotClaspHeight);
     }
+}
+
+void Renderer::DrawColorPopoverBg(IDirect3DDevice9* dev, float x, float y) {
+    if (!dev) return;
+    IDirect3DTexture9* atlas = GetOrCreateColorPopoverAtlas(dev);
+    if (atlas) {
+        DrawAtlasQuad(dev, atlas, 256.0f, x, y, 0, 0, kPopoverBgWidth, kPopoverBgHeight, 0xFFFFFFFFu);
+        return;
+    }
+    DrawPixelSpriteFallback(dev, x, y, kPopoverBg, kPopoverBgWidth, kPopoverBgHeight);
+}
+
+void Renderer::DrawColorPopoverClose(IDirect3DDevice9* dev, float x, float y, bool hovered, bool pressed) {
+    if (!dev) return;
+    const int col = pressed ? 2 : (hovered ? 1 : 0);
+    IDirect3DTexture9* atlas = GetOrCreateColorPopoverAtlas(dev);
+    if (atlas) {
+        DrawAtlasQuad(dev, atlas, 256.0f, x, y, 198, col * 20, kPopoverCloseSize, kPopoverCloseSize, 0xFFFFFFFFu);
+        return;
+    }
+    DrawPixelSpriteFallback(dev, x, y, kPopoverCloseSprites[col], kPopoverCloseSize, kPopoverCloseSize);
+}
+
+void Renderer::DrawColorPopoverSwatch(IDirect3DDevice9* dev, float x, float y, D3DCOLOR fillColor, bool selected) {
+    if (!dev) return;
+    const int frameIdx = selected ? 1 : 0;
+    IDirect3DTexture9* atlas = GetOrCreateColorPopoverAtlas(dev);
+    if (atlas) {
+        DrawAtlasQuad(dev, atlas, 256.0f, x, y, 198, 60 + frameIdx * 24,
+                      kPopoverSwatchSize, kPopoverSwatchSize, 0xFFFFFFFFu);
+        DrawAtlasQuad(dev, atlas, 256.0f, x + 3.0f, y + 3.0f, 222, 84,
+                      kPopoverSwatchMaskSize, kPopoverSwatchMaskSize, fillColor);
+        return;
+    }
+    DrawPixelSpriteFallback(dev, x, y, kPopoverSwatchFrames[frameIdx], kPopoverSwatchSize, kPopoverSwatchSize);
+}
+
+void Renderer::DrawColorPopoverSlider(IDirect3DDevice9* dev, float x, float y, uint16_t curHue) {
+    if (!dev) return;
+    const float thumbCenterX = (x + 4.0f) +
+        (static_cast<float>(curHue % 360u) / 359.0f) * static_cast<float>(kPopoverSliderMaskWidth - 1);
+    const float thumbX = thumbCenterX - static_cast<float>(kPopoverSliderThumbWidth) * 0.5f;
+    const float thumbY = y - 5.0f;
+
+    IDirect3DTexture9* atlas = GetOrCreateColorPopoverAtlas(dev);
+    if (atlas) {
+        DrawAtlasQuad(dev, atlas, 256.0f, x, y, 0, 144,
+                      kPopoverSliderFrameWidth, kPopoverSliderFrameHeight, 0xFFFFFFFFu);
+        DrawAtlasQuad(dev, atlas, 256.0f, x + 4.0f, y + 2.0f, 0, 158,
+                      kPopoverSliderMaskWidth, kPopoverSliderMaskHeight, 0xFFFFFFFFu);
+        DrawAtlasQuad(dev, atlas, 256.0f, thumbX, thumbY, 222, 60,
+                      kPopoverSliderThumbWidth, kPopoverSliderThumbHeight, 0xFFFFFFFFu);
+        return;
+    }
+    DrawPixelSpriteFallback(dev, x, y, kPopoverSliderFrame, kPopoverSliderFrameWidth, kPopoverSliderFrameHeight);
+    DrawPixelSpriteFallback(dev, thumbX, thumbY, kPopoverSliderThumb,
+                            kPopoverSliderThumbWidth, kPopoverSliderThumbHeight);
 }
 
 void Renderer::DrawStackCount(IDirect3DDevice9* dev, uint16_t count, float rightX, float bottomY, D3DCOLOR color) {

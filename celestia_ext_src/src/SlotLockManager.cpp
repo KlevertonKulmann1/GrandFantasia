@@ -22,6 +22,7 @@ std::mutex                   g_mutex;
 std::string                  g_currentChar;
 std::string                  g_currentPath;
 std::unordered_set<uint64_t> g_lockedKeys;
+uint16_t                     g_borderHue = 0;
 
 std::string GetExeDir() {
     char buf[MAX_PATH]{};
@@ -59,12 +60,18 @@ std::string SlotLockManager::BuildStoragePath(const char* charName) {
 
 void SlotLockManager::LoadFromFile(const std::string& path) {
     g_lockedKeys.clear();
+    g_borderHue = 0;
     FILE* f = std::fopen(path.c_str(), "r");
     if (!f) return;
 
     char line[128]{};
     while (std::fgets(line, sizeof(line), f)) {
         if (line[0] == '#' || line[0] == ';' || line[0] == '\r' || line[0] == '\n') continue;
+        unsigned int hueVal = 0;
+        if (std::sscanf(line, "hue=%u", &hueVal) == 1) {
+            g_borderHue = static_cast<uint16_t>(hueVal % 360u);
+            continue;
+        }
         unsigned int ctype = 0;
         unsigned int bag   = 0;
         unsigned int slot  = 0;
@@ -97,6 +104,9 @@ void SlotLockManager::SaveToFile(const std::string& path) {
     if (!f) return;
 
     std::fputs("# CelestiaExt Slot Locks (container_type,bag_id,slot_in_bag)\n", f);
+    if (g_borderHue != 0) {
+        std::fprintf(f, "hue=%u\n", static_cast<unsigned int>(g_borderHue));
+    }
     for (uint64_t k : sorted) {
         const unsigned int ctype = static_cast<unsigned int>((k >> 32) & 0xFFFFFFFFu);
         const unsigned int bag   = static_cast<unsigned int>((k >> 16) & 0xFFFFu);
@@ -117,6 +127,7 @@ bool SlotLockManager::EnsureLoadedForCurrentChar() {
             g_currentChar.clear();
             g_currentPath.clear();
             g_lockedKeys.clear();
+            g_borderHue = 0;
         }
         return false;
     }
@@ -183,6 +194,23 @@ size_t SlotLockManager::GetLockCount() {
     return g_lockedKeys.size();
 }
 
+uint16_t SlotLockManager::GetBorderHue() {
+    EnsureLoadedForCurrentChar();
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_borderHue;
+}
+
+void SlotLockManager::SetBorderHue(uint16_t hueDegrees, bool persist) {
+    if (!EnsureLoadedForCurrentChar()) return;
+    const uint16_t norm = static_cast<uint16_t>(hueDegrees % 360u);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const bool changed = (g_borderHue != norm);
+    g_borderHue = norm;
+    if (changed && persist) {
+        SaveToFile(g_currentPath);
+    }
+}
+
 void SlotLockManager::Save() {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_currentPath.empty()) {
@@ -195,6 +223,7 @@ void SlotLockManager::ClearCache() {
     g_currentChar.clear();
     g_currentPath.clear();
     g_lockedKeys.clear();
+    g_borderHue = 0;
 }
 
 } // namespace feat
