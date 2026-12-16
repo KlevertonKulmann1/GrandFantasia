@@ -19,6 +19,8 @@ public:
     static bool ToggleLocked(int containerType, uint16_t bagId, uint16_t slotInBag);
     static bool HasAnyLocks(int containerType);
     static size_t GetLockCount();
+    static uint16_t GetBorderHue();
+    static void SetBorderHue(uint16_t hueDegrees, bool persist = true);
     static void Save();
     static void ClearCache();
 

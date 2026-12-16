@@ -1,4 +1,5 @@
 #include "InventoryLockFeature.hpp"
+#include "ColorPopoverSprites.hpp"
 #include "D3D9Hook.hpp"
 #include "GameStructs.hpp"
 #include "HookEngine.hpp"
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
@@ -110,6 +112,49 @@ bool                                    g_suppressDiRmb     = false;
 bool                                    g_suppressDiMmb     = false;
 int32_t                                 g_mouseX            = -1;
 int32_t                                 g_mouseY            = -1;
+
+struct BorderColorPreset {
+    uint16_t       hue;
+    D3DCOLOR       swatchColor;
+    const wchar_t* name;
+};
+
+constexpr std::array<BorderColorPreset, 12> kBorderPresets = {{
+    {   0u, 0xFFF6A200u, L"Dourado"   },
+    {  23u, 0xFFC8D000u, L"Oliva"     },
+    {  46u, 0xFF94FF04u, L"Lima"      },
+    {  90u, 0xFF31FF50u, L"Esmeralda" },
+    { 127u, 0xFF00D3A2u, L"Turquesa"  },
+    { 157u, 0xFF009CD9u, L"Celeste"   },
+    { 192u, 0xFF334FFFu, L"Safira"    },
+    { 238u, 0xFF9B00FBu, L"Violeta"   },
+    { 269u, 0xFFD200B3u, L"Magenta"   },
+    { 296u, 0xFFFF0B6Eu, L"Rosa"      },
+    { 323u, 0xFFFF4740u, L"Rubi"      },
+    { 341u, 0xFFFF6C22u, L"Laranja"   },
+}};
+
+struct ColorPopoverLayout {
+    bool                        visible = false;
+    gf::RectI32                 panelRect{};
+    gf::RectI32                 closeRect{};
+    std::array<gf::RectI32, 12> swatchRects{};
+    gf::RectI32                 sliderFrameRect{};
+    gf::RectI32                 sliderHitRect{};
+    gf::RectI32                 hueBarRect{};
+};
+
+int                g_colorPopoverPanelIdx = -1;
+bool               g_colorHueDragging     = false;
+bool               g_colorClosePressed    = false;
+ColorPopoverLayout g_colorPopoverLayout{};
+
+void CloseColorPopover() {
+    g_colorPopoverPanelIdx = -1;
+    g_colorHueDragging     = false;
+    g_colorClosePressed    = false;
+    g_colorPopoverLayout   = {};
+}
 
 using UpdateMouseButtonsFn = void (__cdecl*)();
 hook::InlineHook     g_hkUpdateMouseButtons{};
@@ -374,20 +419,13 @@ void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& out
     }
 }
 
-void DrawTooltip(IDirect3DDevice9* dev, const gf::RectI32& anchor, const wchar_t* panelTitle, bool active) {
+void DrawTooltip(IDirect3DDevice9* dev, const gf::RectI32& anchor, const wchar_t* panelTitle) {
     wchar_t header[96]{};
-    std::swprintf(header, 96, L"Cadeado de Slots (%ls)", panelTitle);
+    std::swprintf(header, 96, L"Cor da Borda (%ls)", panelTitle);
 
-    const wchar_t* line2 = nullptr;
-    if (active) {
-        line2 = L"Modo cadeado ATIVO: clique ou arraste nos slots.";
-    } else if (std::wcsstr(panelTitle, L"Banco") != nullptr) {
-        line2 = L"Clique para travar/destravar slots do Banco.";
-    } else {
-        line2 = L"Clique para travar/destravar Mochila e Sprite.";
-    }
-    const wchar_t* line3 = L"Slots travados ficam protegidos ao clicar em Organizar.";
-    const wchar_t* line4 = L"Atalho rapido: Alt + Clique do Meio (rodinha).";
+    const wchar_t* line2 = L"Clique para escolher a cor dos slots travados.";
+    const wchar_t* line3 = L"Travar linha: abas laterais | Slot: Alt + Clique do Meio.";
+    const wchar_t* line4 = L"Slots travados ficam protegidos ao clicar em Organizar.";
 
     int w1 = 0, h1 = 0, w2 = 0, h2 = 0, w3 = 0, h3 = 0, w4 = 0, h4 = 0;
     ui::Renderer::MeasureTextLabel(header, true,  w1, h1);
@@ -420,16 +458,133 @@ void DrawTooltip(IDirect3DDevice9* dev, const gf::RectI32& anchor, const wchar_t
     float cy = fy + static_cast<float>(padY);
     ui::Renderer::DrawTextLabel(dev, header, fx + padX, cy, 0xFFFFD875, true);
     cy += static_cast<float>(h1 + 2);
-    ui::Renderer::DrawTextLabel(dev, line2,  fx + padX, cy, active ? 0xFFFFE57F : 0xFFF2EAD8, false);
+    ui::Renderer::DrawTextLabel(dev, line2,  fx + padX, cy, 0xFFFFE57F, false);
     cy += static_cast<float>(h2 + 2);
-    ui::Renderer::DrawTextLabel(dev, line3,  fx + padX, cy, 0xFFE6DEC8, false);
+    ui::Renderer::DrawTextLabel(dev, line3,  fx + padX, cy, 0xFFB0D8FF, false);
     cy += static_cast<float>(h3 + 2);
-    ui::Renderer::DrawTextLabel(dev, line4,  fx + padX, cy, 0xFFB0D8FF, false);
+    ui::Renderer::DrawTextLabel(dev, line4,  fx + padX, cy, 0xFFE6DEC8, false);
 }
 
 void DrawSpriteLockButton(IDirect3DDevice9* dev, const gf::RectI32& r, bool active, bool hovered, bool pressed) {
     ui::Renderer::DrawLockButtonSprite(
         dev, static_cast<float>(r.left), static_cast<float>(r.top), active, hovered, pressed);
+}
+
+int AngularHueDiff(uint16_t a, uint16_t b) {
+    int d = std::abs(static_cast<int>(a) - static_cast<int>(b));
+    if (d > 180) d = 360 - d;
+    return d;
+}
+
+uint16_t ComputeHueFromBarX(const gf::RectI32& bar, int32_t mouseX) {
+    const int32_t w = (std::max)(2, bar.width());
+    int32_t rel = mouseX - bar.left;
+    if (rel < 0) rel = 0;
+    if (rel > w - 1) rel = w - 1;
+    const float t = static_cast<float>(rel) / static_cast<float>(w - 1);
+    const long deg = std::lround(t * 359.0f);
+    return static_cast<uint16_t>((deg < 0 ? 0 : (deg > 359 ? 359 : deg)) % 360);
+}
+
+void ComputeColorPopoverLayout(const gf::RectI32& anchor, int vpW, int vpH, ColorPopoverLayout& out) {
+    constexpr int32_t kPopW = ui::kPopoverBgWidth;
+    constexpr int32_t kPopH = ui::kPopoverBgHeight;
+
+    const int32_t anchorCenterX = anchor.left + anchor.width() / 2;
+    int32_t x = anchorCenterX - ui::kPopoverBgTailTipX;
+    if (x < 4) x = 4;
+    if (x + kPopW > vpW - 4) x = vpW - kPopW - 4;
+
+    int32_t y = anchor.top - kPopH + 2;
+    if (y < 4) y = anchor.bottom + 4;
+    if (y + kPopH > vpH - 4) y = vpH - kPopH - 4;
+
+    out.visible   = true;
+    out.panelRect = {x, y, x + kPopW, y + kPopH};
+    out.closeRect = {
+        x + 165,
+        y + 6,
+        x + 165 + ui::kPopoverCloseSize,
+        y + 6 + ui::kPopoverCloseSize,
+    };
+
+    // 12 swatches (6 cols x 2 rows) of 22x22 centered horizontally in cream interior
+    for (size_t i = 0; i < kBorderPresets.size(); ++i) {
+        const int32_t col = static_cast<int32_t>(i % 6);
+        const int32_t row = static_cast<int32_t>(i / 6);
+        const int32_t sx  = x + 15 + col * 29;
+        const int32_t sy  = y + 33 + row * 28;
+        out.swatchRects[i] = {sx, sy, sx + ui::kPopoverSwatchSize, sy + ui::kPopoverSwatchSize};
+    }
+
+    const int32_t sliderX = x + 8;
+    const int32_t sliderY = y + 101;
+    out.sliderFrameRect = {
+        sliderX,
+        sliderY,
+        sliderX + ui::kPopoverSliderFrameWidth,
+        sliderY + ui::kPopoverSliderFrameHeight,
+    };
+    out.sliderHitRect = {
+        sliderX - 2,
+        sliderY - 6,
+        sliderX + ui::kPopoverSliderFrameWidth + 2,
+        sliderY + ui::kPopoverSliderFrameHeight + 6,
+    };
+    out.hueBarRect = {
+        sliderX + 4,
+        sliderY - 5,
+        sliderX + 4 + ui::kPopoverSliderMaskWidth,
+        sliderY - 5 + ui::kPopoverSliderThumbHeight,
+    };
+}
+
+void DrawColorPopover(IDirect3DDevice9* dev,
+                      const ColorPopoverLayout& lo,
+                      uint16_t curHue,
+                      int32_t mx,
+                      int32_t my,
+                      bool closePressed) {
+    if (!lo.visible) return;
+
+    const float fx = static_cast<float>(lo.panelRect.left);
+    const float fy = static_cast<float>(lo.panelRect.top);
+    ui::Renderer::DrawColorPopoverBg(dev, fx, fy);
+
+    const bool closeHovered = lo.closeRect.contains(mx, my);
+    ui::Renderer::DrawColorPopoverClose(
+        dev,
+        static_cast<float>(lo.closeRect.left),
+        static_cast<float>(lo.closeRect.top),
+        closeHovered,
+        closePressed);
+
+    int bestIdx  = -1;
+    int bestDiff = 999;
+    for (size_t i = 0; i < kBorderPresets.size(); ++i) {
+        const int d = AngularHueDiff(kBorderPresets[i].hue, curHue);
+        if (d < bestDiff) {
+            bestDiff = d;
+            bestIdx  = static_cast<int>(i);
+        }
+    }
+    const int selectedIdx = (bestDiff <= 8) ? bestIdx : -1;
+
+    for (size_t i = 0; i < kBorderPresets.size(); ++i) {
+        const auto& r = lo.swatchRects[i];
+        ui::Renderer::DrawColorPopoverSwatch(
+            dev,
+            static_cast<float>(r.left),
+            static_cast<float>(r.top),
+            kBorderPresets[i].swatchColor,
+            static_cast<int>(i) == selectedIdx);
+    }
+
+    ui::Renderer::DrawColorPopoverSlider(
+        dev,
+        static_cast<float>(lo.sliderFrameRect.left),
+        static_cast<float>(lo.sliderFrameRect.top),
+        curHue);
 }
 
 void DrawRowTooltip(IDirect3DDevice9* dev,
@@ -737,13 +892,15 @@ void __cdecl HookedUpdateMouseButtons() {
     const bool mmbDown = (diMouse[0x91] != 0);
     const bool rmbDown = (diMouse[0xA1] != 0);
 
-    bool overButton    = false;
-    bool overRowTab    = false;
-    bool overSearchBar = false;
-    bool overEditSlot  = false;
-    bool overAnySlot   = false;
-    bool brushActive   = false;
-    bool searchFocused = false;
+    bool overButton       = false;
+    bool overRowTab       = false;
+    bool overSearchBar    = false;
+    bool overColorPopover = false;
+    bool colorHueDragging = false;
+    bool overEditSlot     = false;
+    bool overAnySlot      = false;
+    bool brushActive      = false;
+    bool searchFocused    = false;
     const bool dragging = gf::IsUiDragging();
     {
         std::lock_guard<std::mutex> lock(g_uiMutex);
@@ -755,22 +912,26 @@ void __cdecl HookedUpdateMouseButtons() {
         g_mouseX = vpX;
         g_mouseY = vpY;
 
-        brushActive   = g_brushActive;
-        searchFocused = (g_focusedSearchIdx >= 0);
+        brushActive      = g_brushActive;
+        searchFocused    = (g_focusedSearchIdx >= 0);
+        colorHueDragging = g_colorHueDragging;
+        overColorPopover = (g_colorPopoverPanelIdx >= 0) &&
+                           g_colorPopoverLayout.visible &&
+                           g_colorPopoverLayout.panelRect.contains(vpX, vpY);
         for (const auto& st : g_panelStates) {
             if (!st.visible) continue;
             if (st.hasButton && st.btnRect.contains(vpX, vpY) && !IsPointOccluded(st, vpX, vpY)) {
                 overButton = true;
             }
             size_t dummyRow = 0;
-            if (!dragging && !brushActive && FindRowTabInPanel(st, vpX, vpY, dummyRow)) {
+            if (!dragging && !brushActive && !overColorPopover && FindRowTabInPanel(st, vpX, vpY, dummyRow)) {
                 overRowTab = true;
             }
-            if (st.hasSearch && st.searchRect.contains(vpX, vpY) && !IsPointOccluded(st, vpX, vpY)) {
+            if (st.hasSearch && !overColorPopover && st.searchRect.contains(vpX, vpY) && !IsPointOccluded(st, vpX, vpY)) {
                 overSearchBar = true;
             }
             VisibleSlotRect dummy{};
-            if (FindSlotInPanel(st, vpX, vpY, dummy)) {
+            if (!overColorPopover && FindSlotInPanel(st, vpX, vpY, dummy)) {
                 overAnySlot = true;
                 if (st.editMode) {
                     overEditSlot = true;
@@ -788,9 +949,12 @@ void __cdecl HookedUpdateMouseButtons() {
 
     const bool altHeld  = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
 
-    const bool wantSuppressLmb = overButton || overRowTab || overSearchBar || brushActive || (overEditSlot && !dragging);
-    const bool wantSuppressRmb = overRowTab || overSearchBar || brushActive || (overEditSlot && !dragging);
-    const bool wantSuppressMmb = brushActive || (overEditSlot && !dragging) || (altHeld && overAnySlot && !dragging);
+    const bool wantSuppressLmb = overButton || overRowTab || overSearchBar || overColorPopover ||
+                                 colorHueDragging || brushActive || (overEditSlot && !dragging);
+    const bool wantSuppressRmb = overButton || overRowTab || overSearchBar || overColorPopover ||
+                                 colorHueDragging || brushActive || (overEditSlot && !dragging);
+    const bool wantSuppressMmb = overColorPopover || colorHueDragging || brushActive ||
+                                 (overEditSlot && !dragging) || (altHeld && overAnySlot && !dragging);
 
     if (!lmbDown) {
         g_suppressDiLmb = false;
@@ -872,10 +1036,13 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         g_pressedBtnIdx      = -1;
         g_pressedRowPanelIdx = -1;
         g_pressedRowIdx      = -1;
+        CloseColorPopover();
         return;
     }
 
     SlotLockManager::EnsureLoadedForCurrentChar();
+    const uint16_t activeBorderHue = SlotLockManager::GetBorderHue();
+    ui::Renderer::SetBorderHue(activeBorderHue);
 
     std::array<PanelRuntimeState, 3> localStates;
     {
@@ -904,6 +1071,9 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         }
     }
 
+    int vpW = 1024, vpH = 768;
+    dx9::GetViewportSize(vpW, vpH);
+
     int32_t mx = -1, my = -1;
     bool brushActive = false;
     int pressedBtnIdx = -1;
@@ -912,6 +1082,11 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
     int hoveredRowPanelIdx = -1;
     int hoveredRowIdx = -1;
     int focusedSearchIdx = -1;
+    ColorPopoverLayout localPopover{};
+    int popoverPanelIdx = -1;
+    bool colorHueDragging = false;
+    bool colorClosePressed = false;
+    bool ptrOverPopover = false;
     std::array<SearchBoxState, 3> localSearchStates{};
     const bool uiDragging = gf::IsUiDragging();
     {
@@ -923,6 +1098,22 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         pressedRowPanelIdx = g_pressedRowPanelIdx;
         pressedRowIdx    = g_pressedRowIdx;
         focusedSearchIdx = g_focusedSearchIdx;
+
+        if (g_colorPopoverPanelIdx >= 0 && g_colorPopoverPanelIdx < static_cast<int>(kPanels.size())) {
+            const auto& pst = localStates[static_cast<size_t>(g_colorPopoverPanelIdx)];
+            if (pst.visible && pst.hasButton) {
+                ComputeColorPopoverLayout(pst.btnRect, vpW, vpH, g_colorPopoverLayout);
+                popoverPanelIdx = g_colorPopoverPanelIdx;
+            } else {
+                CloseColorPopover();
+            }
+        } else {
+            g_colorPopoverLayout = {};
+        }
+        localPopover      = g_colorPopoverLayout;
+        colorHueDragging  = g_colorHueDragging;
+        colorClosePressed = g_colorClosePressed;
+        ptrOverPopover    = localPopover.visible && localPopover.panelRect.contains(mx, my);
 
         const DWORD nowTick = GetTickCount();
         float dt = (g_lastAnimTick != 0 && (nowTick - g_lastAnimTick) < 1000u)
@@ -944,7 +1135,7 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
                     ComputeRowTabRects(kPanels[i], st.winRect, st.rows[r], prevT);
                 }
                 for (size_t r = 0; r < st.rows.size(); ++r) {
-                    const bool isHovered = !uiDragging && !brushActive &&
+                    const bool isHovered = !uiDragging && !brushActive && !ptrOverPopover && !colorHueDragging &&
                                            !st.winRect.contains(mx, my) &&
                                            !IsPointOccluded(st, mx, my) &&
                                            st.rows[r].hitRect.contains(mx, my);
@@ -1029,16 +1220,12 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         focusedSearchIdx   = g_focusedSearchIdx;
     }
 
-    // Pass 1: Draw slot overlays, search dim/highlights, search bars, and buttons clipped by higher-Z game windows.
-    int vpW = 1024, vpH = 768;
-    dx9::GetViewportSize(vpW, vpH);
-
     int hoveredBtnIdx = -1;
     for (size_t i = 0; i < kPanels.size(); ++i) {
         const auto& st = localStates[i];
         if (!st.visible || st.visibleClips.empty()) continue;
 
-        const bool ptrInsidePanel = !IsPointOccluded(st, mx, my);
+        const bool ptrInsidePanel = !IsPointOccluded(st, mx, my) && !ptrOverPopover && !colorHueDragging;
         const int ctype = kPanels[i].containerType;
         const bool btnHovered = st.hasButton && ptrInsidePanel && st.btnRect.contains(mx, my);
         if (btnHovered) {
@@ -1177,8 +1364,9 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
             }
 
             if (st.hasButton) {
+                const bool btnActive  = (popoverPanelIdx == static_cast<int>(i));
                 const bool btnPressed = (pressedBtnIdx == static_cast<int>(i));
-                DrawSpriteLockButton(dev, st.btnRect, st.editMode, btnHovered, btnPressed);
+                DrawSpriteLockButton(dev, st.btnRect, btnActive, btnHovered, btnPressed);
             }
 
             if (st.hasSearch) {
@@ -1224,11 +1412,15 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         dev->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
     }
 
-    // Pass 2: Draw tooltip on top of all panels.
-    if (hoveredBtnIdx >= 0 && !brushActive && !uiDragging) {
+    // Pass 2: Draw color popover / tooltip on top of all panels.
+    if (localPopover.visible) {
+        DrawColorPopover(dev, localPopover, activeBorderHue, mx, my, colorClosePressed);
+    }
+    if (hoveredBtnIdx >= 0 && !brushActive && !uiDragging && !ptrOverPopover && !colorHueDragging &&
+        hoveredBtnIdx != popoverPanelIdx) {
         const auto idx = static_cast<size_t>(hoveredBtnIdx);
-        DrawTooltip(dev, localStates[idx].btnRect, kPanels[idx].title, localStates[idx].editMode);
-    } else if (hoveredRowPanelIdx >= 0 && hoveredRowIdx >= 0 && !brushActive && !uiDragging) {
+        DrawTooltip(dev, localStates[idx].btnRect, kPanels[idx].title);
+    } else if (hoveredRowPanelIdx >= 0 && hoveredRowIdx >= 0 && !brushActive && !uiDragging && !ptrOverPopover && !colorHueDragging) {
         const auto pIdx = static_cast<size_t>(hoveredRowPanelIdx);
         const auto rIdx = static_cast<size_t>(hoveredRowIdx);
         if (rIdx < localStates[pIdx].rows.size()) {
@@ -1249,11 +1441,13 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     }
 
     if (msg == WM_KILLFOCUS || msg == WM_CAPTURECHANGED) {
-        if (g_brushActive) {
-            g_brushActive   = false;
-            g_brushPanelIdx = -1;
+        if (g_brushActive || g_colorHueDragging) {
+            g_brushActive      = false;
+            g_brushPanelIdx    = -1;
+            g_colorHueDragging = false;
             SlotLockManager::Save();
         }
+        g_colorClosePressed  = false;
         g_focusedSearchIdx   = -1;
         g_pressedBtnIdx      = -1;
         g_pressedRowPanelIdx = -1;
@@ -1268,13 +1462,20 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
         g_pressedBtnIdx      = -1;
         g_pressedRowPanelIdx = -1;
         g_pressedRowIdx      = -1;
-        const bool wasBrush = g_brushActive;
-        if (g_brushActive) {
-            g_brushActive   = false;
-            g_brushPanelIdx = -1;
+        const bool wasClosePressed = g_colorClosePressed;
+        g_colorClosePressed = false;
+        if (wasClosePressed && g_colorPopoverPanelIdx >= 0 && g_colorPopoverLayout.visible &&
+            g_colorPopoverLayout.closeRect.contains(g_mouseX, g_mouseY)) {
+            CloseColorPopover();
+        }
+        const bool wasBrush = g_brushActive || g_colorHueDragging;
+        if (g_brushActive || g_colorHueDragging) {
+            g_brushActive      = false;
+            g_brushPanelIdx    = -1;
+            g_colorHueDragging = false;
             SlotLockManager::Save();
         }
-        if (wasBrush || g_swallowNextLBtnUp) {
+        if (wasBrush || wasClosePressed || g_swallowNextLBtnUp) {
             g_swallowNextLBtnUp = false;
             outResult = 0;
             return true;
@@ -1389,6 +1590,14 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     }
 
     if (msg == WM_KEYDOWN && wParam == VK_ESCAPE) {
+        if (g_colorPopoverPanelIdx >= 0) {
+            if (g_colorHueDragging) {
+                SlotLockManager::Save();
+            }
+            CloseColorPopover();
+            outResult = 0;
+            return true;
+        }
         bool anyEdit = false;
         for (auto& st : g_panelStates) {
             if (st.editMode) {
@@ -1411,6 +1620,62 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
         g_focusedSearchIdx = -1;
 
+        // 0a. Check open border-color popover controls before anything underneath.
+        if (g_colorPopoverPanelIdx >= 0 && g_colorPopoverLayout.visible &&
+            g_colorPopoverLayout.panelRect.contains(g_mouseX, g_mouseY)) {
+            if (msg == WM_LBUTTONDOWN) {
+                if (g_colorPopoverLayout.closeRect.contains(g_mouseX, g_mouseY)) {
+                    g_colorClosePressed = true;
+                } else if (g_colorPopoverLayout.sliderHitRect.contains(g_mouseX, g_mouseY)) {
+                    const uint16_t hue = ComputeHueFromBarX(g_colorPopoverLayout.hueBarRect, g_mouseX);
+                    SlotLockManager::SetBorderHue(hue, false);
+                    ui::Renderer::SetBorderHue(hue);
+                    g_colorHueDragging = true;
+                } else {
+                    for (size_t p = 0; p < kBorderPresets.size(); ++p) {
+                        if (g_colorPopoverLayout.swatchRects[p].contains(g_mouseX, g_mouseY)) {
+                            const uint16_t hue = kBorderPresets[p].hue;
+                            SlotLockManager::SetBorderHue(hue, true);
+                            ui::Renderer::SetBorderHue(hue);
+                            break;
+                        }
+                    }
+                }
+            }
+            g_swallowNextLBtnUp = true;
+            outResult = 0;
+            return true;
+        }
+
+        // 0b. Left-clicking the padlock button toggles the border-color popover directly.
+        for (size_t i = 0; i < kPanels.size(); ++i) {
+            const auto& st = g_panelStates[i];
+            if (st.visible && st.hasButton && st.btnRect.contains(g_mouseX, g_mouseY) &&
+                !IsPointOccluded(st, g_mouseX, g_mouseY)) {
+                if (msg == WM_LBUTTONDOWN) {
+                    if (g_colorPopoverPanelIdx == static_cast<int>(i)) {
+                        CloseColorPopover();
+                    } else {
+                        g_colorPopoverPanelIdx = static_cast<int>(i);
+                    }
+                    if (g_brushActive) {
+                        g_brushActive   = false;
+                        g_brushPanelIdx = -1;
+                        SlotLockManager::Save();
+                    }
+                }
+                g_pressedBtnIdx     = static_cast<int>(i);
+                g_swallowNextLBtnUp = true;
+                outResult = 0;
+                return true;
+            }
+        }
+
+        // Clicking outside closes any open color popover.
+        if (g_colorPopoverPanelIdx >= 0) {
+            CloseColorPopover();
+        }
+
         // 0. Check inventory/sprite/bank search bars first (respecting Z-order occlusion).
         for (size_t i = 0; i < kPanels.size(); ++i) {
             const auto& st = g_panelStates[i];
@@ -1429,35 +1694,6 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
                     g_brushPanelIdx = -1;
                     SlotLockManager::Save();
                 }
-                g_swallowNextLBtnUp = true;
-                outResult = 0;
-                return true;
-            }
-        }
-
-        // 1. Check padlock toggle buttons across visible panels (respecting Z-order occlusion).
-        for (size_t i = 0; i < kPanels.size(); ++i) {
-            auto& st = g_panelStates[i];
-            if (st.visible && st.hasButton && st.btnRect.contains(g_mouseX, g_mouseY) &&
-                !IsPointOccluded(st, g_mouseX, g_mouseY)) {
-                if (msg == WM_LBUTTONDOWN) {
-                    const bool newEdit = !st.editMode;
-                    if (i == 0) {
-                        g_panelStates[0].editMode = newEdit;
-                        g_panelStates[1].editMode = g_panelStates[1].visible && newEdit;
-                        g_panelStates[2].editMode = false;
-                    } else {
-                        g_panelStates[0].editMode = false;
-                        g_panelStates[1].editMode = false;
-                        g_panelStates[2].editMode = newEdit;
-                    }
-                    if (g_brushActive) {
-                        g_brushActive   = false;
-                        g_brushPanelIdx = -1;
-                        SlotLockManager::Save();
-                    }
-                }
-                g_pressedBtnIdx     = static_cast<int>(i);
                 g_swallowNextLBtnUp = true;
                 outResult = 0;
                 return true;
@@ -1519,6 +1755,18 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
     }
 
     if (msg == WM_MOUSEMOVE) {
+        if (g_colorHueDragging && g_colorPopoverPanelIdx >= 0 && g_colorPopoverLayout.visible) {
+            if ((wParam & MK_LBUTTON) == 0) {
+                g_colorHueDragging = false;
+                SlotLockManager::Save();
+                return false;
+            }
+            const uint16_t hue = ComputeHueFromBarX(g_colorPopoverLayout.hueBarRect, g_mouseX);
+            SlotLockManager::SetBorderHue(hue, false);
+            ui::Renderer::SetBorderHue(hue);
+            outResult = 0;
+            return true;
+        }
         if (g_brushActive && g_brushPanelIdx >= 0 && g_brushPanelIdx < static_cast<int>(kPanels.size())) {
             if ((wParam & MK_LBUTTON) == 0) {
                 g_brushActive   = false;
@@ -1543,6 +1791,26 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
 
     if (msg == WM_RBUTTONDOWN || msg == WM_RBUTTONDBLCLK) {
         g_focusedSearchIdx = -1;
+
+        if (g_colorPopoverPanelIdx >= 0 && g_colorPopoverLayout.visible) {
+            if (g_colorPopoverLayout.panelRect.contains(g_mouseX, g_mouseY)) {
+                g_swallowNextRBtnUp = true;
+                outResult = 0;
+                return true;
+            }
+            CloseColorPopover();
+        }
+
+        // Swallow right-clicks on the padlock button so background UI does not react.
+        for (size_t i = 0; i < kPanels.size(); ++i) {
+            const auto& st = g_panelStates[i];
+            if (st.visible && st.hasButton && st.btnRect.contains(g_mouseX, g_mouseY) &&
+                !IsPointOccluded(st, g_mouseX, g_mouseY)) {
+                g_swallowNextRBtnUp = true;
+                outResult = 0;
+                return true;
+            }
+        }
 
         // Right-clicking the search box quickly clears the filter and focuses it.
         for (size_t i = 0; i < kPanels.size(); ++i) {
