@@ -5,6 +5,7 @@
 #include "RowLockSprites.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -49,6 +50,8 @@ IDirect3DTexture9*                             g_rowLockAtlas = nullptr;
 bool                                           g_rowLockAtlasAttempted = false;
 IDirect3DTexture9*                             g_colorPopoverAtlas = nullptr;
 bool                                           g_colorPopoverAtlasAttempted = false;
+IDirect3DTexture9*                             g_stackDigitsAtlas = nullptr;
+bool                                           g_stackDigitsAtlasAttempted = false;
 uint16_t                                       g_borderHue = 0;
 HFONT g_fontNormal = nullptr;
 HFONT g_fontBold   = nullptr;
@@ -252,6 +255,142 @@ IDirect3DTexture9* GetOrCreateColorPopoverAtlas(IDirect3DDevice9* dev) {
     return g_colorPopoverAtlas;
 }
 
+constexpr int kStackDigitCellW = 8;
+constexpr int kStackDigitCellH = 13;
+
+void EnsureFonts();
+
+IDirect3DTexture9* GetOrCreateStackDigitsAtlas(IDirect3DDevice9* dev) {
+    if (g_stackDigitsAtlas) return g_stackDigitsAtlas;
+    if (g_stackDigitsAtlasAttempted || !dev) return nullptr;
+    g_stackDigitsAtlasAttempted = true;
+
+    EnsureFonts();
+    HDC hdc = CreateCompatibleDC(nullptr);
+    if (!hdc) return nullptr;
+
+    constexpr int kScratch = 24;
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = kScratch;
+    bmi.bmiHeader.biHeight      = -kScratch;
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    uint32_t* dibPixels = nullptr;
+    HBITMAP bmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, reinterpret_cast<void**>(&dibPixels), nullptr, 0);
+    if (!bmp || !dibPixels) {
+        if (bmp) DeleteObject(bmp);
+        DeleteDC(hdc);
+        return nullptr;
+    }
+
+    HGDIOBJ oldBmp  = SelectObject(hdc, bmp);
+    HGDIOBJ oldFont = SelectObject(hdc, g_fontStack);
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, RGB(255, 255, 255));
+
+    struct DigitMask {
+        std::array<uint8_t, kScratch * kScratch> px{};
+        int minX = kScratch;
+        int maxX = -1;
+        int minY = kScratch;
+        int maxY = -1;
+    };
+    std::array<DigitMask, 10> masks{};
+    int globalMinY = kScratch;
+    int globalMaxY = -1;
+
+    for (int d = 0; d < 10; ++d) {
+        std::memset(dibPixels, 0, static_cast<size_t>(kScratch) * kScratch * 4);
+        wchar_t ch[2] = {static_cast<wchar_t>(L'0' + d), L'\0'};
+        RECT drawRc{4, 4, kScratch, kScratch};
+        DrawTextW(hdc, ch, 1, &drawRc, DT_LEFT | DT_TOP | DT_NOPREFIX | DT_SINGLELINE | DT_NOCLIP);
+        GdiFlush();
+
+        auto& m = masks[static_cast<size_t>(d)];
+        for (int y = 0; y < kScratch; ++y) {
+            for (int x = 0; x < kScratch; ++x) {
+                const uint32_t col = dibPixels[y * kScratch + x];
+                const uint8_t r = static_cast<uint8_t>((col >> 16) & 0xFF);
+                const uint8_t g = static_cast<uint8_t>((col >> 8) & 0xFF);
+                const uint8_t b = static_cast<uint8_t>(col & 0xFF);
+                const uint8_t v = (std::max)({r, g, b});
+                m.px[static_cast<size_t>(y * kScratch + x)] = v;
+                if (v > 0) {
+                    if (x < m.minX) m.minX = x;
+                    if (x > m.maxX) m.maxX = x;
+                    if (y < m.minY) m.minY = y;
+                    if (y > m.maxY) m.maxY = y;
+                    if (y < globalMinY) globalMinY = y;
+                    if (y > globalMaxY) globalMaxY = y;
+                }
+            }
+        }
+    }
+
+    SelectObject(hdc, oldFont);
+    SelectObject(hdc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(hdc);
+
+    if (globalMaxY < globalMinY) return nullptr;
+
+    constexpr int kAtlasSize = 64;
+    D3DLOCKED_RECT lr{};
+    IDirect3DTexture9* tex = CreateBlankAtlasTexture(dev, kAtlasSize, lr, "StackDigitsAtlas");
+    if (!tex) return nullptr;
+
+    const int globalInkH  = (globalMaxY - globalMinY + 1);
+    const int outlinedH   = globalInkH + 2;
+    const int dstOffY     = (std::max)(0, (kStackDigitCellH - 1) - outlinedH);
+    auto* dstRows         = static_cast<uint8_t*>(lr.pBits);
+
+    for (int d = 0; d < 10; ++d) {
+        const auto& m = masks[static_cast<size_t>(d)];
+        if (m.maxX < m.minX) continue;
+
+        const int inkW      = (m.maxX - m.minX + 1);
+        const int outlinedW = inkW + 2;
+        const int dstOffX   = (std::max)(0, (kStackDigitCellW - outlinedW + 1) / 2);
+        const int cellX     = (d % 6) * 10;
+        const int cellY     = (d / 6) * 14;
+
+        auto sampleMask = [&](int sx, int sy) -> uint8_t {
+            if (sx < 0 || sy < 0 || sx >= kScratch || sy >= kScratch) return 0;
+            return m.px[static_cast<size_t>(sy * kScratch + sx)];
+        };
+
+        for (int cy = 0; cy < kStackDigitCellH; ++cy) {
+            if (cy < dstOffY || cy >= dstOffY + outlinedH) continue;
+            auto* dst = reinterpret_cast<uint32_t*>(dstRows + (cellY + cy) * lr.Pitch);
+            for (int cx = 0; cx < kStackDigitCellW; ++cx) {
+                if (cx < dstOffX || cx >= dstOffX + outlinedW) continue;
+                const int sx = (m.minX - 1) + (cx - dstOffX);
+                const int sy = (globalMinY - 1) + (cy - dstOffY);
+                const uint8_t a = sampleMask(sx, sy);
+                uint8_t outA = a;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const uint8_t nb = sampleMask(sx + dx, sy + dy);
+                        if (nb > outA) outA = nb;
+                    }
+                }
+                dst[cellX + cx] = (static_cast<uint32_t>(outA) << 24) |
+                                  (static_cast<uint32_t>(a) << 16) |
+                                  (static_cast<uint32_t>(a) << 8) |
+                                  static_cast<uint32_t>(a);
+            }
+        }
+    }
+
+    tex->UnlockRect(0);
+    celog::Write("StackDigitsAtlas created cleanly (64x64, cell=%dx%d)", kStackDigitCellW, kStackDigitCellH);
+    g_stackDigitsAtlas = tex;
+    return g_stackDigitsAtlas;
+}
+
 void EnsureFonts() {
     if (!g_fontNormal) {
         g_fontNormal = CreateFontW(
@@ -273,14 +412,14 @@ void EnsureFonts() {
     }
 }
 
-std::wstring MakeCacheKey(const wchar_t* text, bool bold, bool outlined = false) {
-    std::wstring k = outlined ? L"S:" : (bold ? L"B:" : L"N:");
+std::wstring MakeCacheKey(const wchar_t* text, bool bold) {
+    std::wstring k = bold ? L"B:" : L"N:";
     if (text) k += text;
     return k;
 }
 
-TextTexEntry GetOrCreateTextTexture(IDirect3DDevice9* dev, const wchar_t* text, bool bold, bool outlined = false) {
-    const std::wstring key = MakeCacheKey(text, bold, outlined);
+TextTexEntry GetOrCreateTextTexture(IDirect3DDevice9* dev, const wchar_t* text, bool bold) {
+    const std::wstring key = MakeCacheKey(text, bold);
     auto it = g_textCache.find(key);
     if (it != g_textCache.end()) {
         return it->second;
@@ -300,15 +439,12 @@ TextTexEntry GetOrCreateTextTexture(IDirect3DDevice9* dev, const wchar_t* text, 
     HDC hdc = CreateCompatibleDC(nullptr);
     if (!hdc) return entry;
 
-    HFONT font = outlined ? g_fontStack : (bold ? g_fontBold : g_fontNormal);
+    HFONT font = bold ? g_fontBold : g_fontNormal;
     HGDIOBJ oldFont = SelectObject(hdc, font);
-    if (outlined) {
-        SetTextCharacterExtra(hdc, 2);
-    }
 
     RECT calcRc{0, 0, 0, 0};
     DrawTextW(hdc, text, -1, &calcRc, DT_CALCRECT | DT_NOPREFIX | DT_SINGLELINE);
-    const int dibPad = outlined ? 2 : 1;
+    const int dibPad = 1;
     const int dibW   = (calcRc.right - calcRc.left) + dibPad * 2;
     const int dibH   = (calcRc.bottom - calcRc.top) + dibPad * 2;
 
@@ -360,30 +496,6 @@ TextTexEntry GetOrCreateTextTexture(IDirect3DDevice9* dev, const wchar_t* text, 
 
     int srcMinX = 0, srcMinY = 0;
     int w = dibW, h = dibH;
-    if (outlined) {
-        int minX = dibW, minY = dibH, maxX = -1, maxY = -1;
-        for (int y = 0; y < dibH; ++y) {
-            for (int x = 0; x < dibW; ++x) {
-                if (sampleDib(x, y) > 0) {
-                    if (x < minX) minX = x;
-                    if (y < minY) minY = y;
-                    if (x > maxX) maxX = x;
-                    if (y > maxY) maxY = y;
-                }
-            }
-        }
-        if (maxX < minX || maxY < minY) {
-            SelectObject(hdc, oldBmp);
-            DeleteObject(bmp);
-            SelectObject(hdc, oldFont);
-            DeleteDC(hdc);
-            return entry;
-        }
-        srcMinX = minX - 1;
-        srcMinY = minY - 1;
-        w = (maxX - minX + 1) + 2;
-        h = (maxY - minY + 1) + 2;
-    }
 
     int texW = w;
     int texH = h;
@@ -425,23 +537,8 @@ TextTexEntry GetOrCreateTextTexture(IDirect3DDevice9* dev, const wchar_t* text, 
                     const int sx = srcMinX + x;
                     const int sy = srcMinY + y;
                     const uint8_t a = sampleDib(sx, sy);
-                    if (!outlined) {
-                        if (a > 0) ++nonZero;
-                        dst[x] = (static_cast<uint32_t>(a) << 24) | 0x00FFFFFFu;
-                    } else {
-                        uint8_t outA = a;
-                        for (int dy = -1; dy <= 1; ++dy) {
-                            for (int dx = -1; dx <= 1; ++dx) {
-                                const uint8_t nb = sampleDib(sx + dx, sy + dy);
-                                if (nb > outA) outA = nb;
-                            }
-                        }
-                        if (outA > 0) ++nonZero;
-                        dst[x] = (static_cast<uint32_t>(outA) << 24) |
-                                 (static_cast<uint32_t>(a) << 16) |
-                                 (static_cast<uint32_t>(a) << 8) |
-                                 static_cast<uint32_t>(a);
-                    }
+                    if (a > 0) ++nonZero;
+                    dst[x] = (static_cast<uint32_t>(a) << 24) | 0x00FFFFFFu;
                 }
             }
             tex->UnlockRect(0);
@@ -566,6 +663,11 @@ void Renderer::OnLostDevice() {
         g_colorPopoverAtlas = nullptr;
     }
     g_colorPopoverAtlasAttempted = false;
+    if (g_stackDigitsAtlas) {
+        g_stackDigitsAtlas->Release();
+        g_stackDigitsAtlas = nullptr;
+    }
+    g_stackDigitsAtlasAttempted = false;
 }
 
 void Renderer::ReleaseAll() {
@@ -590,6 +692,11 @@ void Renderer::SetBorderHue(uint16_t hueDegrees) {
         g_colorPopoverAtlas = nullptr;
     }
     g_colorPopoverAtlasAttempted = false;
+    if (g_stackDigitsAtlas) {
+        g_stackDigitsAtlas->Release();
+        g_stackDigitsAtlas = nullptr;
+    }
+    g_stackDigitsAtlasAttempted = false;
 }
 
 void Renderer::DrawFilledRect(IDirect3DDevice9* dev, float x, float y, float w, float h, D3DCOLOR color) {
@@ -802,28 +909,24 @@ void Renderer::DrawColorPopoverSlider(IDirect3DDevice9* dev, float x, float y, u
 
 void Renderer::DrawStackCount(IDirect3DDevice9* dev, uint16_t count, float rightX, float bottomY, D3DCOLOR color) {
     if (!dev || count == 0) return;
-    wchar_t buf[16]{};
-    std::swprintf(buf, 16, L"%u", static_cast<unsigned>(count));
+    IDirect3DTexture9* atlas = GetOrCreateStackDigitsAtlas(dev);
+    if (!atlas) return;
 
-    const TextTexEntry e = GetOrCreateTextTexture(dev, buf, false, true);
-    if (!e.tex) return;
+    char buf[16]{};
+    const int len = std::snprintf(buf, sizeof(buf), "%u", static_cast<unsigned>(count));
+    if (len <= 0) return;
 
-    const float fx = static_cast<float>(static_cast<int>(rightX) - e.width) - 0.5f;
-    const float fy = static_cast<float>(static_cast<int>(bottomY) - e.height) - 0.5f;
-    const float fw = static_cast<float>(e.width);
-    const float fh = static_cast<float>(e.height);
-    const float uMax = (e.texW > 0) ? (fw / static_cast<float>(e.texW)) : 1.0f;
-    const float vMax = (e.texH > 0) ? (fh / static_cast<float>(e.texH)) : 1.0f;
-
-    const Vertex2DTex verts[4] = {
-        {fx,      fy,      0.0f, 1.0f, color, 0.0f, 0.0f},
-        {fx + fw, fy,      0.0f, 1.0f, color, uMax, 0.0f},
-        {fx,      fy + fh, 0.0f, 1.0f, color, 0.0f, vMax},
-        {fx + fw, fy + fh, 0.0f, 1.0f, color, uMax, vMax},
-    };
-    SetTexturedStage(dev, e.tex);
-    dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(Vertex2DTex));
-    SetColorOnlyStage(dev);
+    const float startX = static_cast<float>(static_cast<int>(rightX) - len * kStackDigitCellW);
+    const float startY = static_cast<float>(static_cast<int>(bottomY) - kStackDigitCellH);
+    for (int i = 0; i < len; ++i) {
+        const int d = buf[i] - '0';
+        if (d < 0 || d > 9) continue;
+        const int col = d % 6;
+        const int row = d / 6;
+        DrawAtlasQuad(dev, atlas, 64.0f,
+                      startX + static_cast<float>(i * kStackDigitCellW), startY,
+                      col * 10, row * 14, kStackDigitCellW, kStackDigitCellH, color);
+    }
 }
 
 void Renderer::DrawTextLabel(IDirect3DDevice9* dev, const wchar_t* text, float x, float y,
