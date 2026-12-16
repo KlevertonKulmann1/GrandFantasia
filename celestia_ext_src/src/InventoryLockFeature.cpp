@@ -1354,7 +1354,7 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
 
                 if (locked && s.stackCount > 0) {
                     const D3DCOLOR numTint = dimSlot ? 0x99CCCCCCu : 0xFFFFFFFFu;
-                    ui::Renderer::DrawStackCount(dev, s.stackCount, sx + sw - 1.0f, sy + sh, numTint);
+                    ui::Renderer::DrawStackCount(dev, s.stackCount, sx + sw - 1.0f, sy + sh + 1.0f, numTint);
                 }
 
                 if (hovered) {
