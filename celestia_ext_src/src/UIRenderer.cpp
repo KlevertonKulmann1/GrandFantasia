@@ -255,7 +255,7 @@ IDirect3DTexture9* GetOrCreateColorPopoverAtlas(IDirect3DDevice9* dev) {
     return g_colorPopoverAtlas;
 }
 
-constexpr int kStackDigitCellW = 8;
+constexpr int kStackDigitCellW = 7;
 constexpr int kStackDigitCellH = 13;
 
 void EnsureFonts();
