@@ -1,6 +1,7 @@
 #include "AutoSortHook.hpp"
 #include "D3D9Hook.hpp"
 #include "InventoryLockFeature.hpp"
+#include "ItemTimerFeature.hpp"
 #include "Logger.hpp"
 #include "SlotLockManager.hpp"
 #include "UIRenderer.hpp"
@@ -22,6 +23,9 @@ DWORD WINAPI InitWorker(LPVOID) {
 
     const bool okInput = feat::InventoryLockFeature::InstallInputHook();
     celog::Write("InstallInputHook=%d", okInput ? 1 : 0);
+
+    const bool okTimer = feat::ItemTimerFeature::InstallHooks();
+    celog::Write("ItemTimerFeature::InstallHooks=%d", okTimer ? 1 : 0);
 
     dx9::Callbacks cb{};
     cb.onRender     = feat::InventoryLockFeature::OnRender;
@@ -47,7 +51,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
     } else if (reason == DLL_PROCESS_DETACH) {
         dx9::Shutdown();
         feat::InventoryLockFeature::RemoveInputHook();
+        feat::ItemTimerFeature::RemoveHooks();
         feat::RemoveAutoSortHook();
+        feat::ItemTimerFeature::Shutdown();
         ui::Renderer::ReleaseAll();
         feat::SlotLockManager::ClearCache();
         if (g_initThread) {

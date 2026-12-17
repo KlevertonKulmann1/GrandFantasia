@@ -29,6 +29,7 @@ jobs:
             celestia_ext_src/src/SlotLockManager.cpp \
             celestia_ext_src/src/AutoSortHook.cpp \
             celestia_ext_src/src/InventoryLockFeature.cpp \
+            celestia_ext_src/src/ItemTimerFeature.cpp \
             -luser32 -lgdi32 -ld3d9
 
       - name: Upload CelestiaExt.dll artifact

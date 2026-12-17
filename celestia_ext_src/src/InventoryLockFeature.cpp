@@ -3,6 +3,7 @@
 #include "D3D9Hook.hpp"
 #include "GameStructs.hpp"
 #include "HookEngine.hpp"
+#include "ItemTimerFeature.hpp"
 #include "LockButtonSprites.hpp"
 #include "Logger.hpp"
 #include "RowLockSprites.hpp"
@@ -338,6 +339,52 @@ void SubtractRectFromList(std::vector<gf::RectI32>& rects, const gf::RectI32& cu
     rects.swap(next);
 }
 
+void CollectWindowOcclusionRects(uint8_t* wnd,
+                                 const gf::RectI32* rootBounds,
+                                 int vpW,
+                                 int vpH,
+                                 int depth,
+                                 int& nodeBudget,
+                                 std::vector<gf::RectI32>& outOccluders) {
+    if (depth > 4 || nodeBudget <= 0 || !gf::IsValidPtr(wnd) || !gf::IsBaseWndVisible(wnd)) return;
+    --nodeBudget;
+
+    gf::RectI32 r{};
+    const bool hasRect = gf::GetBaseWndRect(wnd, r);
+    const bool isFullScreen = hasRect && (r.width() >= vpW - 16 && r.height() >= vpH - 16);
+    if (hasRect && !isFullScreen) {
+        if (!rootBounds ||
+            r.left < rootBounds->left || r.top < rootBounds->top ||
+            r.right > rootBounds->right || r.bottom > rootBounds->bottom) {
+            outOccluders.push_back(r);
+        }
+    }
+
+    const gf::RectI32* nextBounds = rootBounds;
+    if (!nextBounds && hasRect && !isFullScreen) {
+        nextBounds = &r;
+    }
+
+    uint8_t* const* chBegin = nullptr;
+    uint8_t* const* chEnd   = nullptr;
+    if (!gf::GetBaseWndChildren(wnd, chBegin, chEnd)) return;
+    for (uint8_t* const* it = chBegin; it < chEnd && nodeBudget > 0; ++it) {
+        CollectWindowOcclusionRects(*it, nextBounds, vpW, vpH, depth + 1, nodeBudget, outOccluders);
+    }
+}
+
+void AddOccludingWindowRoot(uint8_t* winRoot,
+                            uint8_t* selfRoot,
+                            uint8_t* desktopRoot,
+                            int vpW,
+                            int vpH,
+                            std::vector<gf::RectI32>& outOccluders) {
+    if (!gf::IsValidPtr(winRoot) || winRoot == selfRoot || winRoot == desktopRoot) return;
+    if (!gf::IsBaseWndVisible(winRoot)) return;
+    int budget = 96;
+    CollectWindowOcclusionRects(winRoot, nullptr, vpW, vpH, 0, budget, outOccluders);
+}
+
 void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& outOccluders) {
     outOccluders.clear();
     int vpW = 1024, vpH = 768;
@@ -361,14 +408,8 @@ void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& out
             if (selfIdx >= 0) {
                 for (std::ptrdiff_t k = selfIdx + 1; k < count; ++k) {
                     uint8_t* win = vecBegin[k];
-                    if (!gf::IsValidPtr(win)) continue;
-                    uint8_t* winRoot = gf::GetBaseWndRoot(win);
-                    if (!winRoot || winRoot == selfRoot || winRoot == desktopRoot) continue;
-                    if (!gf::IsBaseWndVisible(winRoot)) continue;
-                    gf::RectI32 r{};
-                    if (!gf::GetBaseWndRect(winRoot, r)) continue;
-                    if (r.width() >= vpW - 16 && r.height() >= vpH - 16) continue;
-                    outOccluders.push_back(r);
+                    if (!gf::IsValidPtr(win) || gf::IsPermanentHudDialog(win)) continue;
+                    AddOccludingWindowRoot(gf::GetBaseWndRoot(win), selfRoot, desktopRoot, vpW, vpH, outOccluders);
                 }
             }
         }
@@ -381,42 +422,37 @@ void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& out
         if (count > 0 && count <= 256) {
             for (std::ptrdiff_t k = 0; k < count; ++k) {
                 uint8_t* win = ovBegin[k];
-                if (!gf::IsValidPtr(win)) continue;
-                uint8_t* winRoot = gf::GetBaseWndRoot(win);
-                if (!winRoot || winRoot == selfRoot || winRoot == desktopRoot) continue;
-                if (!gf::IsBaseWndVisible(winRoot)) continue;
-                gf::RectI32 r{};
-                if (!gf::GetBaseWndRect(winRoot, r)) continue;
-                if (r.width() >= vpW - 16 && r.height() >= vpH - 16) continue;
-                outOccluders.push_back(r);
+                if (!gf::IsValidPtr(win) || gf::IsPermanentHudDialog(win)) continue;
+                AddOccludingWindowRoot(gf::GetBaseWndRoot(win), selfRoot, desktopRoot, vpW, vpH, outOccluders);
             }
         }
     }
 
-    auto tryAddTooltipWnd = [&](uint8_t* baseWnd) {
-        if (gf::IsValidPtr(baseWnd) && baseWnd != selfRoot && baseWnd != desktopRoot &&
-            gf::IsBaseWndVisible(baseWnd)) {
-            gf::RectI32 r{};
-            if (gf::GetBaseWndRect(baseWnd, r) && !(r.width() >= vpW - 16 && r.height() >= vpH - 16)) {
-                outOccluders.push_back(r);
-            }
-        }
+    auto tryAddWnd = [&](uint8_t* baseWnd) {
+        AddOccludingWindowRoot(baseWnd, selfRoot, desktopRoot, vpW, vpH, outOccluders);
     };
+
+    uint8_t* topWnd = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pTopWnd);
+    if (gf::IsValidPtr(topWnd)) {
+        tryAddWnd(topWnd);
+    }
 
     uint8_t* richTip = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pItemTooltipWnd);
     if (gf::IsValidPtr(richTip)) {
-        tryAddTooltipWnd(gf::GetBaseWndRoot(richTip));
-        tryAddTooltipWnd(*reinterpret_cast<uint8_t* const*>(richTip + 0xA8));
+        tryAddWnd(gf::GetBaseWndRoot(richTip));
+        tryAddWnd(*reinterpret_cast<uint8_t* const*>(richTip + 0xA8));
     }
     uint8_t* simpleTip = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pSimpleTooltipWnd);
     if (gf::IsValidPtr(simpleTip)) {
-        tryAddTooltipWnd(gf::GetBaseWndRoot(simpleTip));
+        tryAddWnd(gf::GetBaseWndRoot(simpleTip));
     }
 
     uint8_t* dragMgr = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pDragMgr);
     if (gf::IsValidPtr(dragMgr) && *reinterpret_cast<const uint8_t*>(dragMgr + 0x04) != 0) {
-        tryAddTooltipWnd(*reinterpret_cast<uint8_t* const*>(dragMgr + 0x0C));
+        tryAddWnd(*reinterpret_cast<uint8_t* const*>(dragMgr + 0x0C));
     }
+
+    ItemTimerFeature::CollectOverlayOccluderRect(&outOccluders);
 }
 
 void DrawTooltip(IDirect3DDevice9* dev, const gf::RectI32& anchor, const wchar_t* panelTitle) {
@@ -902,6 +938,8 @@ void __cdecl HookedUpdateMouseButtons() {
     bool brushActive      = false;
     bool searchFocused    = false;
     const bool dragging = gf::IsUiDragging();
+    int32_t curX = 0;
+    int32_t curY = 0;
     {
         std::lock_guard<std::mutex> lock(g_uiMutex);
         const int32_t rawX = *reinterpret_cast<const int32_t*>(gf::addr::g_mouseCursorX);
@@ -911,6 +949,8 @@ void __cdecl HookedUpdateMouseButtons() {
         RawClientToViewport(dx9::GetGameHwnd(), rawX, rawY, vpX, vpY);
         g_mouseX = vpX;
         g_mouseY = vpY;
+        curX = vpX;
+        curY = vpY;
 
         brushActive      = g_brushActive;
         searchFocused    = (g_focusedSearchIdx >= 0);
@@ -940,7 +980,15 @@ void __cdecl HookedUpdateMouseButtons() {
         }
     }
 
-    if (searchFocused) {
+    bool timerSuppressLmb = false;
+    bool timerSuppressRmb = false;
+    bool timerSuppressKey = false;
+    bool timerHandledDrop = false;
+    ItemTimerFeature::GetInputSuppression(curX, curY, dragging,
+                                          timerSuppressLmb, timerSuppressRmb,
+                                          timerSuppressKey, timerHandledDrop);
+
+    if (searchFocused || timerSuppressKey) {
         uint8_t* diKey = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pDiKeyObj);
         if (gf::IsValidPtr(diKey)) {
             std::memset(diKey + 0x21, 0, 0x40);
@@ -949,9 +997,9 @@ void __cdecl HookedUpdateMouseButtons() {
 
     const bool altHeld  = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
 
-    const bool wantSuppressLmb = overButton || overRowTab || overSearchBar || overColorPopover ||
+    const bool wantSuppressLmb = timerSuppressLmb || overButton || overRowTab || overSearchBar || overColorPopover ||
                                  colorHueDragging || brushActive || (overEditSlot && !dragging);
-    const bool wantSuppressRmb = overButton || overRowTab || overSearchBar || overColorPopover ||
+    const bool wantSuppressRmb = timerSuppressRmb || overButton || overRowTab || overSearchBar || overColorPopover ||
                                  colorHueDragging || brushActive || (overEditSlot && !dragging);
     const bool wantSuppressMmb = overColorPopover || colorHueDragging || brushActive ||
                                  (overEditSlot && !dragging) || (altHeld && overAnySlot && !dragging);
@@ -972,7 +1020,7 @@ void __cdecl HookedUpdateMouseButtons() {
         g_suppressDiMmb = true;
     }
 
-    if (wantSuppressLmb || g_suppressDiLmb) {
+    if (wantSuppressLmb || g_suppressDiLmb || timerHandledDrop) {
         diMouse[0x81] = 0;
         diMouse[0x83] = 0;
         *gameBtnBits &= static_cast<uint8_t>(~(0x01u | 0x08u | 0x40u));
@@ -1007,13 +1055,14 @@ void InventoryLockFeature::RemoveInputHook() {
 
 void InventoryLockFeature::OnLostDevice() {
     ui::Renderer::OnLostDevice();
+    ItemTimerFeature::OnLostDevice();
 }
 
 void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
     uint8_t* player = gf::GetLocalPlayer();
     uint8_t* mgr    = gf::GetItemContainerMgr();
 
-    if (!player || !mgr) {
+    if (!player || !mgr || gf::IsLoadingScreenActive()) {
         std::lock_guard<std::mutex> lock(g_uiMutex);
         for (size_t i = 0; i < kPanels.size(); ++i) {
             auto& st = g_panelStates[i];
@@ -1428,17 +1477,37 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
             DrawRowTooltip(dev, row.hitRect, kPanels[pIdx].rowTabSide, rIdx + 1, row.allLocked);
         }
     }
+
+    ItemTimerFeature::OnRender(dev, mx, my);
 }
 
 bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& outResult) {
-    std::lock_guard<std::mutex> lock(g_uiMutex);
-
-    if (msg == WM_MOUSEMOVE || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP ||
-        msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP ||
-        msg == WM_RBUTTONDBLCLK || msg == WM_MBUTTONDOWN || msg == WM_MBUTTONUP ||
-        msg == WM_MBUTTONDBLCLK) {
-        ClientToViewportCoords(hWnd, lParam, g_mouseX, g_mouseY);
+    bool timerHandled = false;
+    bool allowTimerInput = false;
+    {
+        std::lock_guard<std::mutex> lock(g_uiMutex);
+        if (msg == WM_MOUSEMOVE || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP ||
+            msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP ||
+            msg == WM_RBUTTONDBLCLK || msg == WM_MBUTTONDOWN || msg == WM_MBUTTONUP ||
+            msg == WM_MBUTTONDBLCLK) {
+            ClientToViewportCoords(hWnd, lParam, g_mouseX, g_mouseY);
+        }
+        allowTimerInput = !g_brushActive && !g_colorHueDragging &&
+                          !(g_colorPopoverPanelIdx >= 0 && g_colorPopoverLayout.visible &&
+                            g_colorPopoverLayout.panelRect.contains(g_mouseX, g_mouseY));
     }
+    if (allowTimerInput) {
+        timerHandled = ItemTimerFeature::OnWndProc(hWnd, msg, wParam, lParam, outResult);
+        if (timerHandled) {
+            if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+                std::lock_guard<std::mutex> lock(g_uiMutex);
+                g_focusedSearchIdx = -1;
+            }
+            return true;
+        }
+    }
+
+    std::lock_guard<std::mutex> lock(g_uiMutex);
 
     if (msg == WM_KILLFOCUS || msg == WM_CAPTURECHANGED) {
         if (g_brushActive || g_colorHueDragging) {
