@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace gf {
@@ -18,6 +19,7 @@ namespace addr {
     constexpr uintptr_t g_mouseButtonBits    = 0xde688c; // uint8_t (LMB 0x01|0x08|0x40, RMB 0x04|0x10|0x80)
     constexpr uintptr_t g_pRootWnd           = 0xde66dc; // BaseWnd*
     constexpr uintptr_t g_pHoveredWnd        = 0xde66e4; // BaseWnd*
+    constexpr uintptr_t g_pTopWnd            = 0xde6700; // BaseWnd* (active popup/topmost window drawn after overlays)
     constexpr uintptr_t g_uiWindowVecBegin   = 0xde670c; // std::vector<BaseUIWindow*>::begin (Z-order back->front)
     constexpr uintptr_t g_uiWindowVecEnd     = 0xde6710; // std::vector<BaseUIWindow*>::end
     constexpr uintptr_t g_uiOverlayVecBegin  = 0xde673c; // std::vector<BaseUIWindow*>::begin (always-on-top / modals)
@@ -141,6 +143,14 @@ inline bool GetBaseWndRect(const uint8_t* wnd, RectI32& outRect) {
     outRect.right  = *reinterpret_cast<const int32_t*>(prop + 0x14);
     outRect.bottom = *reinterpret_cast<const int32_t*>(prop + 0x18);
     return outRect.right > outRect.left && outRect.bottom > outRect.top;
+}
+
+inline bool GetBaseWndChildren(const uint8_t* wnd, uint8_t* const*& outBegin, uint8_t* const*& outEnd) {
+    if (!IsValidPtr(wnd)) return false;
+    outBegin = *reinterpret_cast<uint8_t* const* const*>(wnd + 0x30);
+    outEnd   = *reinterpret_cast<uint8_t* const* const*>(wnd + 0x34);
+    if (!IsValidPtr(outBegin) || !IsValidPtr(outEnd) || outEnd < outBegin) return false;
+    return (outEnd - outBegin) <= 256;
 }
 
 inline uint32_t GetMaxSlotWindowIdAt(const uint8_t* uiObj, size_t offset) {
@@ -298,6 +308,317 @@ inline void SendAutoSortPacket(int containerType,
                                const MsvcVectorU16& dstSlots) {
     using Fn = void (__cdecl*)(int, const MsvcVectorU16*, const MsvcVectorU16*, const MsvcVectorU16*, const MsvcVectorU16*);
     reinterpret_cast<Fn>(addr::fnSendAutoSortPacket)(containerType, &srcBags, &srcSlots, &dstBags, &dstSlots);
+}
+
+// ---------------------------------------------------------------------------
+// SpellNormalWnd (Skills -> Falar) + Item Use + Item Icon Texture + DragMgr
+// Verified against GrandFantasia.exe v750.
+// ---------------------------------------------------------------------------
+namespace timer_addr {
+    constexpr uintptr_t fnGetGameWnd       = 0x6D3F00; // CUIDialog* __cdecl(int windowId)
+    constexpr uintptr_t fnCanUseItem       = 0x6ABB80; // bool __thiscall(mgr, uint32_t itemId, bool showMsg, bool ignoreReq)
+    constexpr uintptr_t fnUseBagItem       = 0x6B0C00; // void __thiscall(mgr, int bagIdx, int slotIdx, int unused, const MsvcString* target, int ctype)
+    constexpr uintptr_t fnGetFlatSlot      = 0x6A9700; // int16_t __thiscall(mgr, int ctype, int bagIdx, int slotIdx)
+    constexpr uintptr_t fnGetCharCooldown  = 0x6934C0; // uint32_t __thiscall(player, uint32_t key)
+    constexpr uintptr_t fnClearUiDrag      = 0xA11600; // void __thiscall(dragMgr)
+    constexpr uintptr_t fnSetTexPool       = 0xA400E0; // int __cdecl(int poolId)
+    constexpr uintptr_t fnRestoreTexPool   = 0xA40130; // void __cdecl(int poolId)
+    constexpr uintptr_t fnMakeNiFixedStr   = 0x456D90; // const char* __cdecl(const char*)
+    constexpr uintptr_t fnReleaseNiFixedStr= 0x624180; // void __thiscall(const char**)
+    constexpr uintptr_t fnLoadUITexture    = 0xA0E510; // uint8_t* __cdecl(const char** fixedStr, uint8_t prepare)
+    constexpr uintptr_t fnRttiCast         = 0xA7D837; // void* __cdecl(ptr, vfDelta, srcType, dstType, isRef)
+    constexpr uintptr_t rttiCUIWndBase     = 0xDAB32C;
+    constexpr uintptr_t rttiCUIDialog      = 0xDAB3BC;
+    constexpr uintptr_t rttiCUIControl     = 0xDAB814;
+    constexpr uintptr_t rttiSpellNormalWnd = 0xDAB9FC;
+    constexpr uintptr_t g_pRenderer        = 0xDDD298;
+    constexpr int       kSpellNormalWndId  = 0x4D;     // 77 = Skills -> Falar
+    constexpr int       kInventoryWndId    = 0x04;     // 4  = Mochila
+    constexpr int       kMenuWndId         = 0x06;     // 6  = Menu.xml (slots 2001..2036: 1..=, C1..=, A1..=)
+    constexpr int       kShortcutWndId     = 0xF4;     // 244 = ShortcutBar.xml (slots 40000..40023: F1..F12, SF1..SF12)
+    constexpr uintptr_t fnMenuExecute      = 0x6FE090; // void __thiscall(CMenuWnd*, int btnId)
+    constexpr uintptr_t fnShortcutExecute  = 0x787990; // void __thiscall(CShortcutWnd*, int btnId)
+    constexpr uintptr_t g_isLoadingScreen  = 0xde4b4c; // uint8_t (!= 0 while loadingframe.dds is active)
+}
+
+inline bool IsLoadingScreenActive() {
+    return *reinterpret_cast<const uint8_t*>(timer_addr::g_isLoadingScreen) != 0;
+}
+
+struct MsvcString28 {
+    uint32_t allocatorProxy = 0;
+    char     buf[16]{};
+    uint32_t size     = 0;
+    uint32_t capacity = 15;
+};
+static_assert(sizeof(MsvcString28) == 28, "MsvcString28 must be 28 bytes");
+
+inline uint8_t* GetGameWnd(int windowId) {
+    using Fn = uint8_t* (__cdecl*)(int);
+    uint8_t* wnd = reinterpret_cast<Fn>(timer_addr::fnGetGameWnd)(windowId);
+    return IsValidPtr(wnd) ? wnd : nullptr;
+}
+
+inline uint8_t* GetSpellNormalWnd() {
+    uint8_t* raw = GetGameWnd(timer_addr::kSpellNormalWndId);
+    if (!raw) return nullptr;
+    using CastFn = uint8_t* (__cdecl*)(uint8_t*, uint32_t, uintptr_t, uintptr_t, uint32_t);
+    uint8_t* wnd = reinterpret_cast<CastFn>(timer_addr::fnRttiCast)(
+        raw, 0, timer_addr::rttiCUIDialog, timer_addr::rttiSpellNormalWnd, 0);
+    return IsValidPtr(wnd) ? wnd : raw;
+}
+
+inline int16_t GetSpellNormalPage(const uint8_t* spellNormalWnd) {
+    if (!IsValidPtr(spellNormalWnd)) return -1;
+    return *reinterpret_cast<const int16_t*>(spellNormalWnd + 0xA4);
+}
+
+inline bool IsLocalPlayerBusy(const uint8_t* player) {
+    if (!IsValidPtr(player)) return true;
+    return *reinterpret_cast<const uint8_t*>(player + 0x15A4) != 0;
+}
+
+inline uint32_t GetCharacterCooldownStart(uint8_t* player, uint32_t key) {
+    if (!IsValidPtr(player) || key == 0) return 0;
+    using Fn = uint32_t (__thiscall*)(uint8_t*, uint32_t);
+    return reinterpret_cast<Fn>(timer_addr::fnGetCharCooldown)(player, key);
+}
+
+inline bool CanUseItem(uint8_t* mgr, uint32_t itemId) {
+    if (!IsValidPtr(mgr) || itemId == 0) return false;
+    using Fn = bool (__thiscall*)(uint8_t*, uint32_t, uint8_t, uint8_t);
+    return reinterpret_cast<Fn>(timer_addr::fnCanUseItem)(mgr, itemId, 0, 0);
+}
+
+inline void UseBagItem(uint8_t* mgr, int bagIdx, int slotIdx, int containerType = 0) {
+    if (!IsValidPtr(mgr) || bagIdx < 0 || slotIdx < 0) return;
+    MsvcString28 emptyTarget{};
+    using Fn = void (__thiscall*)(uint8_t*, int, int, int, const MsvcString28*, int);
+    reinterpret_cast<Fn>(timer_addr::fnUseBagItem)(mgr, bagIdx, slotIdx, -1, &emptyTarget, containerType);
+}
+
+inline bool IsItemSlotLocked(const uint8_t* item) {
+    if (!IsValidPtr(item)) return true;
+    return *reinterpret_cast<const uint32_t*>(item + 0x70) != 0 ||
+           *reinterpret_cast<const uint8_t*>(item + 0xA4) == 0;
+}
+
+inline uint32_t GetItemDataCastType(const uint8_t* itemData) {
+    return IsValidPtr(itemData) ? *reinterpret_cast<const uint32_t*>(itemData + 0x190) : 0;
+}
+
+inline uint32_t GetItemDataCastMs(const uint8_t* itemData) {
+    return IsValidPtr(itemData) ? *reinterpret_cast<const uint32_t*>(itemData + 0x194) : 0;
+}
+
+inline void GetItemDataIconStemRaw(const uint8_t* itemData, const char*& outPtr, uint32_t& outLen) {
+    outPtr = nullptr;
+    outLen = 0;
+    if (!IsValidPtr(itemData)) return;
+    // MSVC 2005 std::string (28 bytes) at +0x04.
+    const uint8_t* str = itemData + 0x04;
+    const uint32_t len = *reinterpret_cast<const uint32_t*>(str + 0x14);
+    const uint32_t cap = *reinterpret_cast<const uint32_t*>(str + 0x18);
+    if (len == 0 || len > 128 || cap < len) return;
+    const char* raw = (cap < 0x10u)
+        ? reinterpret_cast<const char*>(str + 0x04)
+        : *reinterpret_cast<const char* const*>(str + 0x04);
+    if (!IsValidPtr(raw)) return;
+    outPtr = raw;
+    outLen = len;
+}
+
+inline void ClearUiDrag() {
+    uint8_t* dragMgr = *reinterpret_cast<uint8_t* const*>(addr::g_pDragMgr);
+    if (!IsValidPtr(dragMgr)) return;
+    if (*reinterpret_cast<const uint8_t*>(dragMgr + 0x04) == 0) return;
+    using Fn = void (__thiscall*)(uint8_t*);
+    reinterpret_cast<Fn>(timer_addr::fnClearUiDrag)(dragMgr);
+}
+
+inline bool GetDragMochilaItemInfo(uint32_t& outItemId, uint16_t& outSlotWndId) {
+    outItemId    = 0;
+    outSlotWndId = 0;
+    const uint8_t* dragMgr = *reinterpret_cast<const uint8_t* const*>(addr::g_pDragMgr);
+    if (!IsValidPtr(dragMgr)) return false;
+    if (*reinterpret_cast<const uint8_t*>(dragMgr + 0x04) == 0) return false;
+
+    uint8_t* dragSrcRaw = *reinterpret_cast<uint8_t* const*>(dragMgr + 0x08);
+    if (!IsValidPtr(dragSrcRaw)) return false;
+
+    using CastFn = uint8_t* (__cdecl*)(uint8_t*, uint32_t, uintptr_t, uintptr_t, uint32_t);
+    uint8_t* ctrl = reinterpret_cast<CastFn>(timer_addr::fnRttiCast)(
+        dragSrcRaw, 0, timer_addr::rttiCUIControl, timer_addr::rttiCUIWndBase, 0);
+    if (!IsValidPtr(ctrl)) {
+        ctrl = dragSrcRaw;
+    }
+
+    const uint8_t* parentCtrl = *reinterpret_cast<const uint8_t* const*>(ctrl + 0x24);
+    if (!IsValidPtr(parentCtrl)) return false;
+    const uint32_t parentWndId = *reinterpret_cast<const uint32_t*>(parentCtrl + 0x10);
+    if (parentWndId != static_cast<uint32_t>(timer_addr::kInventoryWndId)) return false;
+
+    const uint8_t* srcBase = *reinterpret_cast<const uint8_t* const*>(ctrl + 0x08);
+    if (!IsValidPtr(srcBase)) return false;
+    const uint32_t slotId = *reinterpret_cast<const uint32_t*>(srcBase + 0x04);
+    if (slotId < 2001u || slotId > 2288u) return false;
+
+    uint8_t* mgr = GetItemContainerMgr();
+    if (!mgr) return false;
+    uint16_t bagId = 0, slotIdx = 0;
+    if (!SlotToBagAndIndex(mgr, 0, static_cast<int>(slotId - 2001u), bagId, slotIdx)) return false;
+    const uint8_t* item = GetSlotItemPtr(mgr, 0, bagId, slotIdx);
+    const uint32_t itemId = GetItemId(item);
+    if (itemId == 0) return false;
+
+    outItemId    = itemId;
+    outSlotWndId = static_cast<uint16_t>(slotId);
+    return true;
+}
+
+inline int CountMochilaItem(const uint8_t* mgr, uint32_t itemId, uint16_t& outFirstBag, uint16_t& outFirstSlot, bool& outFirstLocked) {
+    outFirstBag    = 0;
+    outFirstSlot   = 0;
+    outFirstLocked = false;
+    if (!IsValidPtr(mgr) || itemId == 0) return 0;
+
+    const auto* sentinel = *reinterpret_cast<const BagMapNode* const*>(mgr + 0x04);
+    if (!IsValidPtr(sentinel)) return 0;
+
+    // Traverse in-order RB-tree of Mochila bags (bag 0..N) so lowest bag/slot wins cleanly.
+    const BagMapNode* stack[32]{};
+    int sp = 0;
+    const BagMapNode* cur = sentinel->parent;
+    int total = 0;
+    bool foundFirstUnlocked = false;
+    bool foundAny = false;
+    int guard = 0;
+
+    while ((IsValidPtr(cur) && cur != sentinel && cur->isNil == 0) || sp > 0) {
+        if (++guard > 128) break;
+        while (IsValidPtr(cur) && cur != sentinel && cur->isNil == 0 && sp < 32) {
+            stack[sp++] = cur;
+            cur = cur->left;
+        }
+        if (sp == 0) break;
+        cur = stack[--sp];
+
+        const CItemContainer* cont = cur->container;
+        if (IsValidPtr(cont) && IsValidPtr(cont->begin) && IsValidPtr(cont->end)) {
+            const int count = cont->slotCount();
+            for (int s = 0; s < count && s < 64; ++s) {
+                const uint8_t* item = cont->begin[s];
+                if (!IsValidPtr(item)) continue;
+                if (GetItemId(item) != itemId) continue;
+                const int16_t st = GetItemStackCount(item);
+                if (st <= 0) continue;
+                total += static_cast<int>(st);
+                const bool locked = IsItemSlotLocked(item);
+                if (!foundAny || (!foundFirstUnlocked && !locked)) {
+                    outFirstBag    = cur->bagId;
+                    outFirstSlot   = static_cast<uint16_t>(s);
+                    outFirstLocked = locked;
+                    foundAny = true;
+                    if (!locked) foundFirstUnlocked = true;
+                }
+            }
+        }
+        cur = cur->right;
+    }
+    return total;
+}
+
+inline void* ResolvePoolD3D9Texture(int poolId, const char* fileName) {
+    if (!fileName || fileName[0] == '\0') return nullptr;
+
+    using SetPoolFn     = int (__cdecl*)(int);
+    using RestorePoolFn = void (__cdecl*)(int);
+    using MakeStrFn     = const char* (__cdecl*)(const char*);
+    using RelStrFn      = void (__thiscall*)(const char**);
+    using LoadTexFn     = uint8_t* (__cdecl*)(const char**, uint8_t);
+
+    const int prevPool = reinterpret_cast<SetPoolFn>(timer_addr::fnSetTexPool)(poolId);
+    const char* fixedStr = reinterpret_cast<MakeStrFn>(timer_addr::fnMakeNiFixedStr)(fileName);
+    uint8_t* gameTex = nullptr;
+    if (fixedStr) {
+        gameTex = reinterpret_cast<LoadTexFn>(timer_addr::fnLoadUITexture)(&fixedStr, 1);
+        reinterpret_cast<RelStrFn>(timer_addr::fnReleaseNiFixedStr)(&fixedStr);
+    }
+    reinterpret_cast<RestorePoolFn>(timer_addr::fnRestoreTexPool)(prevPool);
+
+    if (!IsValidPtr(gameTex)) return nullptr;
+    uint8_t* const* maps = *reinterpret_cast<uint8_t* const* const*>(gameTex + 0x24);
+    if (!IsValidPtr(maps)) return nullptr;
+    uint8_t* baseMap = maps[0];
+    if (!IsValidPtr(baseMap)) return nullptr;
+    uint8_t* srcTex = *reinterpret_cast<uint8_t* const*>(baseMap + 0x08);
+    if (!IsValidPtr(srcTex)) return nullptr;
+
+    uint8_t* texData = *reinterpret_cast<uint8_t* const*>(srcTex + 0x28);
+    if (!IsValidPtr(texData)) {
+        // Trigger NiSourceTexture::Prepare (vtable + 0x58) once if GPU texture wasn't uploaded yet.
+        void** vt = *reinterpret_cast<void***>(srcTex);
+        if (IsValidPtr(vt)) {
+            using PrepFn = bool (__thiscall*)(uint8_t*);
+            reinterpret_cast<PrepFn>(vt[0x58 / 4])(srcTex);
+            texData = *reinterpret_cast<uint8_t* const*>(srcTex + 0x28);
+        }
+    }
+    if (!IsValidPtr(texData)) return nullptr;
+    void* d3dTex = *reinterpret_cast<void* const*>(texData + 0x5C);
+    return IsValidPtr(d3dTex) ? d3dTex : nullptr;
+}
+
+inline void* ResolveUITexture(const char* ddsName) {
+    return ResolvePoolD3D9Texture(0x0D, ddsName);
+}
+
+inline void* ResolveItemIconD3D9Texture(uint32_t itemId) {
+    const uint8_t* itemData = GetItemData(itemId);
+    const char* rawPtr = nullptr;
+    uint32_t rawLen = 0;
+    GetItemDataIconStemRaw(itemData, rawPtr, rawLen);
+    if (!rawPtr || rawLen == 0) return nullptr;
+
+    char fileBuf[160]{};
+    const size_t copyLen = (rawLen < sizeof(fileBuf) - 5) ? rawLen : (sizeof(fileBuf) - 5);
+    for (size_t i = 0; i < copyLen; ++i) {
+        fileBuf[i] = rawPtr[i];
+    }
+    fileBuf[copyLen + 0] = '.';
+    fileBuf[copyLen + 1] = 'd';
+    fileBuf[copyLen + 2] = 'd';
+    fileBuf[copyLen + 3] = 's';
+    fileBuf[copyLen + 4] = '\0';
+
+    return ResolvePoolD3D9Texture(0x0E, fileBuf);
+}
+
+inline bool IsPermanentHudDialog(const uint8_t* dlg) {
+    if (!IsValidPtr(dlg)) return true;
+    const uintptr_t vtbl = *reinterpret_cast<const uintptr_t*>(dlg);
+    switch (vtbl) {
+        case 0x00CFAB4Cu: // CMenuWnd (Menu.xml)
+        case 0x00CFFE9Cu: // CShortcutWnd (ShortcutBar.xml)
+        case 0x00CFC834u: // CChannelWnd (Channel.xml - Chat)
+        case 0x00D049DCu: // CQuestTraceWnd (QuestTraceWnd.xml - Buscador)
+        case 0x00D0F264u: // QuestTrace secondary (QuestTraceWnd.xml)
+        case 0x00D08AA4u: // CQuestAutoNotifyWnd (QuestAutoNotify.xml)
+        case 0x00D08C2Cu: // CRadarWnd (Radar.xml - Minimap)
+        case 0x00D08F94u: // CBasicCharWnd (BasicChar.xml)
+        case 0x00D0909Cu: // CTargetWnd (Target.xml)
+        case 0x00D0918Cu: // CConstantMessageWnd (ConstantMessageWnd.xml)
+        case 0x00D07C94u: // CNotifyWnd (Notify.xml)
+        case 0x00D072D4u: // CCastingBarWnd (CastingBar.xml)
+        case 0x00D05A84u: // CScreenMessageWnd (ScreenMessage.xml)
+        case 0x00D01224u: // CTinyClockWnd (TinyClock.xml)
+        case 0x00D0F93Cu: // CProgressWnd (Progress.xml)
+        case 0x00D0D58Cu: // CSceneEventStateWnd (SceneEventState.xml)
+        case 0x00D007CCu: // CTreasureInfoWnd (TreasureInfo.xml)
+            return true;
+        default:
+            return false;
+    }
 }
 
 } // namespace gf

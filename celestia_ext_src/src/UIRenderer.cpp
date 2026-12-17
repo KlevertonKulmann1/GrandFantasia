@@ -1,8 +1,11 @@
 #include "UIRenderer.hpp"
+#include "ActionBarCharSprites.hpp"
 #include "ColorPopoverSprites.hpp"
+#include "ItemTimerUiSprites.hpp"
 #include "LockButtonSprites.hpp"
 #include "Logger.hpp"
 #include "RowLockSprites.hpp"
+#include "TimerSkillIconSprite.hpp"
 
 #include <algorithm>
 #include <array>
@@ -52,6 +55,12 @@ IDirect3DTexture9*                             g_colorPopoverAtlas = nullptr;
 bool                                           g_colorPopoverAtlasAttempted = false;
 IDirect3DTexture9*                             g_stackDigitsAtlas = nullptr;
 bool                                           g_stackDigitsAtlasAttempted = false;
+IDirect3DTexture9*                             g_timerSkillIconTex = nullptr;
+bool                                           g_timerSkillIconAttempted = false;
+IDirect3DTexture9*                             g_actionBarCharAtlas = nullptr;
+bool                                           g_actionBarCharAttempted = false;
+IDirect3DTexture9*                             g_timerUiSheetTex = nullptr;
+bool                                           g_timerUiSheetAttempted = false;
 uint16_t                                       g_borderHue = 0;
 HFONT g_fontNormal = nullptr;
 HFONT g_fontBold   = nullptr;
@@ -668,6 +677,21 @@ void Renderer::OnLostDevice() {
         g_stackDigitsAtlas = nullptr;
     }
     g_stackDigitsAtlasAttempted = false;
+    if (g_timerSkillIconTex) {
+        g_timerSkillIconTex->Release();
+        g_timerSkillIconTex = nullptr;
+    }
+    g_timerSkillIconAttempted = false;
+    if (g_actionBarCharAtlas) {
+        g_actionBarCharAtlas->Release();
+        g_actionBarCharAtlas = nullptr;
+    }
+    g_actionBarCharAttempted = false;
+    if (g_timerUiSheetTex) {
+        g_timerUiSheetTex->Release();
+        g_timerUiSheetTex = nullptr;
+    }
+    g_timerUiSheetAttempted = false;
 }
 
 void Renderer::ReleaseAll() {
@@ -697,6 +721,21 @@ void Renderer::SetBorderHue(uint16_t hueDegrees) {
         g_stackDigitsAtlas = nullptr;
     }
     g_stackDigitsAtlasAttempted = false;
+    if (g_timerSkillIconTex) {
+        g_timerSkillIconTex->Release();
+        g_timerSkillIconTex = nullptr;
+    }
+    g_timerSkillIconAttempted = false;
+    if (g_actionBarCharAtlas) {
+        g_actionBarCharAtlas->Release();
+        g_actionBarCharAtlas = nullptr;
+    }
+    g_actionBarCharAttempted = false;
+    if (g_timerUiSheetTex) {
+        g_timerUiSheetTex->Release();
+        g_timerUiSheetTex = nullptr;
+    }
+    g_timerUiSheetAttempted = false;
 }
 
 void Renderer::DrawFilledRect(IDirect3DDevice9* dev, float x, float y, float w, float h, D3DCOLOR color) {
@@ -929,6 +968,223 @@ void Renderer::DrawStackCount(IDirect3DDevice9* dev, uint16_t count, float right
     }
 }
 
+void Renderer::DrawTextureRect(IDirect3DDevice9* dev, IDirect3DTexture9* tex,
+                               float x, float y, float w, float h, D3DCOLOR tint) {
+    if (!dev || !tex || w <= 0.0f || h <= 0.0f) return;
+    const float fx = static_cast<float>(static_cast<int>(x)) - 0.5f;
+    const float fy = static_cast<float>(static_cast<int>(y)) - 0.5f;
+    const Vertex2DTex verts[4] = {
+        {fx,     fy,     0.0f, 1.0f, tint, 0.0f, 0.0f},
+        {fx + w, fy,     0.0f, 1.0f, tint, 1.0f, 0.0f},
+        {fx,     fy + h, 0.0f, 1.0f, tint, 0.0f, 1.0f},
+        {fx + w, fy + h, 0.0f, 1.0f, tint, 1.0f, 1.0f},
+    };
+    SetTexturedStage(dev, tex);
+    dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(Vertex2DTex));
+    SetColorOnlyStage(dev);
+}
+
+void Renderer::DrawTextureSubRect(IDirect3DDevice9* dev, IDirect3DTexture9* tex, float texW, float texH,
+                                  float x, float y, float w, float h,
+                                  int srcX, int srcY, int srcW, int srcH, D3DCOLOR tint) {
+    if (!dev || !tex || texW <= 0.0f || texH <= 0.0f || w <= 0.0f || h <= 0.0f || srcW <= 0 || srcH <= 0) {
+        return;
+    }
+    const float fx = static_cast<float>(static_cast<int>(x)) - 0.5f;
+    const float fy = static_cast<float>(static_cast<int>(y)) - 0.5f;
+    const float u0 = static_cast<float>(srcX) / texW;
+    const float u1 = static_cast<float>(srcX + srcW) / texW;
+    const float v0 = static_cast<float>(srcY) / texH;
+    const float v1 = static_cast<float>(srcY + srcH) / texH;
+    const Vertex2DTex verts[4] = {
+        {fx,     fy,     0.0f, 1.0f, tint, u0, v0},
+        {fx + w, fy,     0.0f, 1.0f, tint, u1, v0},
+        {fx,     fy + h, 0.0f, 1.0f, tint, u0, v1},
+        {fx + w, fy + h, 0.0f, 1.0f, tint, u1, v1},
+    };
+    SetTexturedStage(dev, tex);
+    dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(Vertex2DTex));
+    SetColorOnlyStage(dev);
+}
+
+void Renderer::DrawThreeSliceH(IDirect3DDevice9* dev, IDirect3DTexture9* tex, float texW, float texH,
+                               float x, float y, float w, float h,
+                               int srcX, int srcY, int srcW, int srcH, int capW, D3DCOLOR tint) {
+    if (!dev || !tex || w <= 0.0f || h <= 0.0f) return;
+    if (capW <= 0 || static_cast<float>(capW * 2) >= w || capW * 2 >= srcW) {
+        DrawTextureSubRect(dev, tex, texW, texH, x, y, w, h, srcX, srcY, srcW, srcH, tint);
+        return;
+    }
+    const float cf = static_cast<float>(capW);
+    const int midSrcW = srcW - capW * 2;
+    const float midDstW = w - cf * 2.0f;
+    DrawTextureSubRect(dev, tex, texW, texH, x, y, cf, h, srcX, srcY, capW, srcH, tint);
+    DrawTextureSubRect(dev, tex, texW, texH, x + cf, y, midDstW, h, srcX + capW, srcY, midSrcW, srcH, tint);
+    DrawTextureSubRect(dev, tex, texW, texH, x + cf + midDstW, y, cf, h, srcX + srcW - capW, srcY, capW, srcH, tint);
+}
+
+void Renderer::DrawNineSlice(IDirect3DDevice9* dev, IDirect3DTexture9* tex, float texW, float texH,
+                             float x, float y, float w, float h,
+                             int srcX, int srcY, int srcW, int srcH,
+                             int padL, int padT, int padR, int padB, D3DCOLOR tint) {
+    if (!dev || !tex || w <= 0.0f || h <= 0.0f) return;
+    const float fL = static_cast<float>(padL);
+    const float fT = static_cast<float>(padT);
+    const float fR = static_cast<float>(padR);
+    const float fB = static_cast<float>(padB);
+    const float midW = w - fL - fR;
+    const float midH = h - fT - fB;
+    const int srcMidW = srcW - padL - padR;
+    const int srcMidH = srcH - padT - padB;
+    if (midW <= 0.0f || midH <= 0.0f || srcMidW <= 0 || srcMidH <= 0) {
+        DrawTextureSubRect(dev, tex, texW, texH, x, y, w, h, srcX, srcY, srcW, srcH, tint);
+        return;
+    }
+
+    const int sx[3] = { srcX, srcX + padL, srcX + srcW - padR };
+    const int sw[3] = { padL, srcMidW, padR };
+    const float dx[3] = { x, x + fL, x + fL + midW };
+    const float dw[3] = { fL, midW, fR };
+
+    const int sy[3] = { srcY, srcY + padT, srcY + srcH - padB };
+    const int sh[3] = { padT, srcMidH, padB };
+    const float dy[3] = { y, y + fT, y + fT + midH };
+    const float dh[3] = { fT, midH, fB };
+
+    for (int r = 0; r < 3; ++r) {
+        if (dh[r] <= 0.0f || sh[r] <= 0) continue;
+        for (int c = 0; c < 3; ++c) {
+            if (dw[c] <= 0.0f || sw[c] <= 0) continue;
+            DrawTextureSubRect(dev, tex, texW, texH, dx[c], dy[r], dw[c], dh[r], sx[c], sy[r], sw[c], sh[r], tint);
+        }
+    }
+}
+
+void Renderer::DrawTimerSkillIcon(IDirect3DDevice9* dev, float x, float y, float w, float h,
+                                  bool active, bool showDot, D3DCOLOR tint) {
+    if (!dev || w <= 0.0f || h <= 0.0f) return;
+    if (!g_timerSkillIconTex && !g_timerSkillIconAttempted) {
+        g_timerSkillIconAttempted = true;
+        D3DLOCKED_RECT lr{};
+        IDirect3DTexture9* tex = CreateBlankAtlasTexture(dev, kTimerSkillIconSize, lr, "TimerSkillIcon");
+        if (tex) {
+            auto* rows = static_cast<uint8_t*>(lr.pBits);
+            for (int py = 0; py < kTimerSkillIconSize; ++py) {
+                auto* dst = reinterpret_cast<uint32_t*>(rows + py * lr.Pitch);
+                for (int px = 0; px < kTimerSkillIconSize; ++px) {
+                    dst[px] = kTimerSkillIconPixels[py * kTimerSkillIconSize + px];
+                }
+            }
+            tex->UnlockRect(0);
+            g_timerSkillIconTex = tex;
+        }
+    }
+
+    if (g_timerSkillIconTex) {
+        DrawTextureRect(dev, g_timerSkillIconTex, x, y, w, h, tint);
+    } else {
+        DrawFilledRect(dev, x, y, w, h, 0xFF6C5535u);
+        DrawRectOutline(dev, x, y, w, h, 0xFFE8C872u, 1.0f);
+    }
+
+    if (active && showDot) {
+        // Subtle green dot indicator in top-right of skill icon (avoids hotbar key labels at top-left).
+        const float dotX = x + w - 8.0f;
+        const float dotY = y + 2.0f;
+        DrawFilledRect(dev, dotX, dotY, 6.0f, 6.0f, 0xE832D958u);
+        DrawRectOutline(dev, dotX, dotY, 6.0f, 6.0f, 0xFF103A1Au, 1.0f);
+    }
+}
+
+void Renderer::DrawActionBarKeyLabel(IDirect3DDevice9* dev, int menuSlotIdx, float slotX, float slotY) {
+    if (!dev || menuSlotIdx < 0 || menuSlotIdx >= 36) return;
+
+    if (!g_actionBarCharAtlas && !g_actionBarCharAttempted) {
+        g_actionBarCharAttempted = true;
+        D3DLOCKED_RECT lr{};
+        IDirect3DTexture9* tex = CreateBlankAtlasTexture(dev, kActionBarCharAtlasW, lr, "ActionBarChars");
+        if (tex) {
+            auto* rows = static_cast<uint8_t*>(lr.pBits);
+            std::memset(rows, 0, static_cast<size_t>(kActionBarCharAtlasW) * static_cast<size_t>(lr.Pitch));
+            for (int py = 0; py < kActionBarCharAtlasH; ++py) {
+                auto* dst = reinterpret_cast<uint32_t*>(rows + py * lr.Pitch);
+                for (int px = 0; px < kActionBarCharAtlasW; ++px) {
+                    dst[px] = kActionBarCharAtlasPixels[py * kActionBarCharAtlasW + px];
+                }
+            }
+            tex->UnlockRect(0);
+            g_actionBarCharAtlas = tex;
+        }
+    }
+    if (!g_actionBarCharAtlas) return;
+
+    const int keyIdx = menuSlotIdx % 12;
+    const ActionBarCharGlyph& g = kActionBarCharGlyphs[keyIdx];
+    const float atlasSz = static_cast<float>(kActionBarCharAtlasW);
+
+    float drawX = slotX + static_cast<float>(g.offsetX);
+    const float drawY = slotY + static_cast<float>(g.offsetY);
+    if (menuSlotIdx >= 12) {
+        // Secondary Menu.xml rows: C1..C= (12..23) and A1..A= (24..35)
+        const wchar_t* prefix = (menuSlotIdx < 24) ? L"C" : L"A";
+        DrawOutlinedTextLabel(dev, prefix, slotX + 0.0f, slotY - 1.0f, 0xFFFFFFFFu, 0xFF000000u, true);
+        drawX = slotX + 7.0f + static_cast<float>(g.offsetX);
+    }
+
+    DWORD prevMinFilter = D3DTEXF_LINEAR;
+    DWORD prevMagFilter = D3DTEXF_LINEAR;
+    dev->GetSamplerState(0, D3DSAMP_MINFILTER, &prevMinFilter);
+    dev->GetSamplerState(0, D3DSAMP_MAGFILTER, &prevMagFilter);
+    dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+    dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+    DrawTextureSubRect(dev, g_actionBarCharAtlas, atlasSz, atlasSz,
+                       drawX, drawY,
+                       static_cast<float>(g.w), static_cast<float>(g.h),
+                       g.srcX, 0, g.w, g.h, 0xFFFFFFFFu);
+    dev->SetSamplerState(0, D3DSAMP_MINFILTER, prevMinFilter);
+    dev->SetSamplerState(0, D3DSAMP_MAGFILTER, prevMagFilter);
+}
+
+void Renderer::DrawTimerUiSubRect(IDirect3DDevice9* dev, float x, float y, float w, float h,
+                                  int srcX, int srcY, int srcW, int srcH, D3DCOLOR tint) {
+    if (!dev || w <= 0.0f || h <= 0.0f || srcW <= 0 || srcH <= 0) return;
+    if (!g_timerUiSheetTex && !g_timerUiSheetAttempted) {
+        g_timerUiSheetAttempted = true;
+        D3DLOCKED_RECT lr{};
+        IDirect3DTexture9* tex = CreateBlankAtlasTexture(dev, kTimerUiTexSize, lr, "TimerUiSheet");
+        if (tex) {
+            auto* rows = static_cast<uint8_t*>(lr.pBits);
+            std::memset(rows, 0, static_cast<size_t>(kTimerUiTexSize) * static_cast<size_t>(lr.Pitch));
+            int px = 0;
+            int py = 0;
+            for (uint32_t i = 0; i < kTimerUiRunCount && py < kTimerUiSheetH; ++i) {
+                uint32_t rem = kTimerUiRuns[i].count;
+                const uint32_t col = kTimerUiRuns[i].argb;
+                while (rem > 0 && py < kTimerUiSheetH) {
+                    const int take = (std::min)(static_cast<int>(rem), kTimerUiSheetW - px);
+                    auto* dst = reinterpret_cast<uint32_t*>(rows + py * lr.Pitch) + px;
+                    if (col != 0) {
+                        for (int k = 0; k < take; ++k) dst[k] = col;
+                    }
+                    px += take;
+                    rem -= static_cast<uint32_t>(take);
+                    if (px >= kTimerUiSheetW) {
+                        px = 0;
+                        ++py;
+                    }
+                }
+            }
+            tex->UnlockRect(0);
+            g_timerUiSheetTex = tex;
+        }
+    }
+    if (!g_timerUiSheetTex) return;
+    DrawTextureSubRect(dev, g_timerUiSheetTex,
+                       static_cast<float>(kTimerUiTexSize),
+                       static_cast<float>(kTimerUiTexSize),
+                       x, y, w, h, srcX, srcY, srcW, srcH, tint);
+}
+
 void Renderer::DrawTextLabel(IDirect3DDevice9* dev, const wchar_t* text, float x, float y,
                              D3DCOLOR color, bool bold, bool shadow) {
     if (!dev || !text || !text[0]) return;
@@ -963,6 +1219,21 @@ void Renderer::DrawTextLabel(IDirect3DDevice9* dev, const wchar_t* text, float x
     };
     dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(Vertex2DTex));
     SetColorOnlyStage(dev);
+}
+
+void Renderer::DrawOutlinedTextLabel(IDirect3DDevice9* dev, const wchar_t* text, float x, float y,
+                                     D3DCOLOR color, D3DCOLOR outlineColor, bool bold) {
+    if (!dev || !text || !text[0]) return;
+    static constexpr int kOffsets[8][2] = {
+        {-1, -1}, {0, -1}, {1, -1},
+        {-1,  0},          {1,  0},
+        {-1,  1}, {0,  1}, {1,  1},
+    };
+    for (const auto& off : kOffsets) {
+        DrawTextLabel(dev, text, x + static_cast<float>(off[0]), y + static_cast<float>(off[1]),
+                      outlineColor, bold, false);
+    }
+    DrawTextLabel(dev, text, x, y, color, bold, false);
 }
 
 void Renderer::MeasureTextLabel(const wchar_t* text, bool bold, int& outW, int& outH) {

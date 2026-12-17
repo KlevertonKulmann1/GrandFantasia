@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 
 set SRC_DIR=%~dp0src
 set OUT_DLL=%~dp0..\CelestiaExt.dll
-set SOURCES="%SRC_DIR%\DllMain.cpp" "%SRC_DIR%\HookEngine.cpp" "%SRC_DIR%\D3D9Hook.cpp" "%SRC_DIR%\UIRenderer.cpp" "%SRC_DIR%\SlotLockManager.cpp" "%SRC_DIR%\AutoSortHook.cpp" "%SRC_DIR%\InventoryLockFeature.cpp"
+set SOURCES="%SRC_DIR%\DllMain.cpp" "%SRC_DIR%\HookEngine.cpp" "%SRC_DIR%\D3D9Hook.cpp" "%SRC_DIR%\UIRenderer.cpp" "%SRC_DIR%\SlotLockManager.cpp" "%SRC_DIR%\AutoSortHook.cpp" "%SRC_DIR%\InventoryLockFeature.cpp" "%SRC_DIR%\ItemTimerFeature.cpp"
 
 :: 1. Prefer 32-bit MinGW-w64 if in PATH
 where i686-w64-mingw32-g++ >nul 2>&1
@@ -27,7 +27,12 @@ if exist "%VSWHERE%" (
             call "!VS_PATH!\VC\Auxiliary\Build\vcvars32.bat" >nul
             cl /nologo /LD /O2 /EHsc /std:c++17 /MT /W4 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
                %SOURCES% /Fe:"%OUT_DLL%" /link user32.lib gdi32.lib
+            set BUILD_ERR=!errorlevel!
             del /q "%~dp0*.obj" "%~dp0..\*.obj" "%~dp0..\CelestiaExt.lib" "%~dp0..\CelestiaExt.exp" >nul 2>&1
+            if !BUILD_ERR! neq 0 (
+                echo ERRO ao compilar CelestiaExt.dll!
+                exit /b !BUILD_ERR!
+            )
             goto :done
         )
     )
