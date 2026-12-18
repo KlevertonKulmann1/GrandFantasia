@@ -111,12 +111,12 @@
                 <TextNode TextAlign="2" MultiLine="0" />
             </BaseWndProperty>
             <Style ParentNode="1000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="3210" WindowText="18111" WindowLeft="21" WindowTop="76" WindowHeight="60" WindowWidth="16" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="3210" WindowText="18111" WindowLeft="12" WindowTop="62" WindowHeight="78" WindowWidth="32" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="²Ó©úÅé" FontSize="10" FontColor="65535" FontStyle="1" />
-                <TextNode TextAlign="1" MultiLine="0" />
+                <TextNode TextAlign="1" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="1000" CtrlType="33554432" />
             <BaseWndProperty WindowID="3220" WindowText="789" WindowLeft="21" WindowTop="168" WindowHeight="60" WindowWidth="16" Visible="1" FixSize="0" Drag="0" Drop="0">
