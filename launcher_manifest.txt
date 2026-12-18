@@ -1,7 +1,7 @@
-#VERSION=v1.0.57
-#COMMIT=512cffe
-#MANIFEST_SHA=73299d4c040e
-#FILES=593
+#VERSION=v1.0.58
+#COMMIT=7cddd6d
+#MANIFEST_SHA=d7e409f4faa4
+#FILES=594
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
 f686275df70842b14f3e77eab636223a4f688196|ALAudio_old.dll
@@ -43,7 +43,7 @@ d347444d2524d565ff68fb2664a1e8475832de6b|UI/Battlefield.xml
 839f8d54026efb20a176053106d71687ad5e0fe8|UI/Battlefield_Reward.xml
 2307579295093dae867fb76c6df7555031900772|UI/BeastsTowerInfo.xml
 7fd62ba92d91d820c1ece082e5cb473c3b7e7948|UI/BeastsTowerRegister.xml
-bd0de972b26617ea317e7533b2edadf5cc34f278|UI/BuyBackList.xml
+34836d5612249d43a22010fecc0d16ad00285a33|UI/BuyBackList.xml
 51af0eff480de8ba610459779d293916260fb9f6|UI/CandidatWindow.xml
 83f6de27f5b027eed7c657dcb0ce3121e3f005d9|UI/CandidateWndCenter.dds
 633ab821c24fb8e72668e79760c0c2b09c8ae379|UI/CandidateWndLeft.dds
@@ -263,8 +263,9 @@ ef25608bbca1567a95bfc6625fa5f85179051a4b|UI/SceneEventState.xml
 304b53eaeb46743e8126e10ce36468b8e919657f|UI/ScreenMessageAlpha.dds
 75f4520e7ffa7e48fcd441cb87db781423dc83ad|UI/SelectCharacterWnd.xml
 488b1ffc32fcc5f0766faeb7d8e9478bf25b8e47|UI/ServerListWnd.xml
-db0daa5018488b9533646602b0a1f4a6e521cb57|UI/Shop.xml
-b298dc7fcb3b7acc2602e4f31c457abd1c05ba26|UI/Shop2.xml
+af7f75418affc37a207d2e5ad2de5bb974bce7a2|UI/Shop.xml
+6ffb7f3cde4dcbb20b44b79ea6af4e095d77ebf4|UI/Shop2.xml
+a73b3d0ee1fbc2d1032f5852a705c2a6b0e9eaf2|UI/ShopWide.dds
 65377592bf669d8c4d114d6dfc8ca1833f3fdc44|UI/ShortcutBar.xml
 3736e608bf2c9d7f5006d392c0bce632e286ce20|UI/Slot32.dds
 cde178ca8cd0e1092ff1d1fcbe94f2e4a27ac9c6|UI/Special_Battlefield_Info.xml
