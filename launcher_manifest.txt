@@ -1,6 +1,6 @@
-#VERSION=v1.0.63
-#COMMIT=fe362ec
-#MANIFEST_SHA=1e922b150036
+#VERSION=v1.0.64
+#COMMIT=41a8bc0
+#MANIFEST_SHA=b372c7788f95
 #FILES=594
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -263,8 +263,8 @@ ef25608bbca1567a95bfc6625fa5f85179051a4b|UI/SceneEventState.xml
 304b53eaeb46743e8126e10ce36468b8e919657f|UI/ScreenMessageAlpha.dds
 75f4520e7ffa7e48fcd441cb87db781423dc83ad|UI/SelectCharacterWnd.xml
 488b1ffc32fcc5f0766faeb7d8e9478bf25b8e47|UI/ServerListWnd.xml
-af7f75418affc37a207d2e5ad2de5bb974bce7a2|UI/Shop.xml
-6ffb7f3cde4dcbb20b44b79ea6af4e095d77ebf4|UI/Shop2.xml
+f80347dd0b987d2d1da117eb08384b9a18974fdb|UI/Shop.xml
+0210a307673495c9c45515fcb60122f22a77e073|UI/Shop2.xml
 a73b3d0ee1fbc2d1032f5852a705c2a6b0e9eaf2|UI/ShopWide.dds
 65377592bf669d8c4d114d6dfc8ca1833f3fdc44|UI/ShortcutBar.xml
 3736e608bf2c9d7f5006d392c0bce632e286ce20|UI/Slot32.dds
