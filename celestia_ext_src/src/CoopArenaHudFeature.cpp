@@ -920,6 +920,20 @@ void DrawNativeTooltipBox(IDirect3DDevice9* dev, const HudTooltipInfo& tip, int 
     }
 }
 
+void FillMvpTooltip(const CoopHudData& d, int32_t mx, int32_t my, HudTooltipInfo& outTip) {
+    outTip.active = true;
+    outTip.cursorX = mx;
+    outTip.cursorY = my;
+    outTip.title = L"MVP da Arena";
+    if (d.mvpName.empty() || d.mvpName == L"-") {
+        outTip.lines.push_back(L"Aguardando abates...");
+    } else {
+        outTip.lines.push_back(L"Jogador: " + d.mvpName);
+        outTip.lines.push_back(L"Abates: " + std::to_wstring(d.mvpKills));
+        outTip.lines.push_back(L"Dano causado: " + FormatGroupedValue(d.mvpDmg));
+    }
+}
+
 void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudData& d,
                       int32_t mx, int32_t my, bool pointerValid, HudTooltipInfo& outTip) {
     const int32_t bx = lo.wndRect.left;
@@ -979,13 +993,13 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
         const float rowY = static_cast<float>(by) + 54.0f * sc;
         const float rowH = 23.0f * sc;
         ui::Renderer::DrawTextLabel(dev, waveTxt.c_str(),
-                                    static_cast<float>(bx) + 378.0f * sc,
+                                    static_cast<float>(bx) + 388.0f * sc,
                                     rowY + (rowH - static_cast<float>(th)) * 0.5f,
                                     0xFFFFFAEEu, true, true);
         int timeW = 0, timeH = 0;
         ui::Renderer::MeasureTextLabel(timeBuf, true, timeW, timeH);
         ui::Renderer::DrawTextLabel(dev, timeBuf,
-                                    static_cast<float>(bx) + 617.0f * sc - static_cast<float>(timeW),
+                                    static_cast<float>(bx) + 607.0f * sc - static_cast<float>(timeW),
                                     rowY + (rowH - static_cast<float>(timeH)) * 0.5f,
                                     (d.remSec <= 30 && d.phase != 5 && d.phase != 6) ? 0xFFFF9A80u : 0xFFFFFAEEu,
                                     true, true);
@@ -997,7 +1011,7 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
     wchar_t rewardBuf[16]{};
     std::swprintf(rewardBuf, 16, L"%d", d.waveReward);
     wchar_t pointsBuf[24]{};
-    std::swprintf(pointsBuf, 24, L"%08llu", static_cast<unsigned long long>(d.acquiredHearts));
+    std::swprintf(pointsBuf, 24, L"%llu", static_cast<unsigned long long>(d.acquiredHearts));
     const std::wstring dmgTxt = (d.topDmgVal > 0) ? FormatCompactValue(d.topDmgVal) : L"0";
 
     struct StatRowDef {
@@ -1026,7 +1040,7 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
         const float absY = static_cast<float>(by) + ry * sc;
         const float absW = rw * sc;
         const float absH = rh * sc;
-        DrawRowLabelLeft(dev, statRows[i].label, absX + 12.0f * sc, absY, absH);
+        DrawRowLabelLeft(dev, statRows[i].label, absX + 16.0f * sc, absY, absH);
 
         const float badgeW = static_cast<float>(statRows[i].badgeSrcW) * sc;
         const float badgeH = static_cast<float>(statRows[i].badgeSrcH) * sc;
@@ -1049,11 +1063,11 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
         const float rowY = static_cast<float>(by) + 222.0f * sc;
         const float rowH = 23.0f * sc;
         ui::Renderer::DrawTextLabel(dev, supLabel,
-                                    static_cast<float>(bx) + 378.0f * sc,
+                                    static_cast<float>(bx) + 388.0f * sc,
                                     rowY + (rowH - static_cast<float>(lh)) * 0.5f,
                                     0xFFFFFAEEu, false, true);
         ui::Renderer::DrawTextLabel(dev, pctBuf,
-                                    static_cast<float>(bx) + 617.0f * sc - static_cast<float>(pw),
+                                    static_cast<float>(bx) + 607.0f * sc - static_cast<float>(pw),
                                     rowY + (rowH - static_cast<float>(ph)) * 0.5f,
                                     0xFFFFE59Eu, true, true);
     }
@@ -1204,8 +1218,9 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
     }
 
     // Hover tooltips for Maior dano causado / MVP / Invasao suprimida.
-    if (pointerValid && !outTip.active && !d.playerDmgs.empty() &&
-        (lo.maiorDanoRect.contains(mx, my) || lo.mvpRect.contains(mx, my))) {
+    if (pointerValid && !outTip.active && lo.mvpRect.contains(mx, my)) {
+        FillMvpTooltip(d, mx, my, outTip);
+    } else if (pointerValid && !outTip.active && !d.playerDmgs.empty() && lo.maiorDanoRect.contains(mx, my)) {
         outTip.active = true;
         outTip.cursorX = mx;
         outTip.cursorY = my;
@@ -1282,8 +1297,8 @@ void DrawReducedCard(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudDa
     {
         const float ry = static_cast<float>(by + 29);
         ui::Renderer::DrawCoopHudSubRect(dev, rx, ry, rw, rh, kLightBarSrcX, kLightBarSrcY, kLightBarSrcW, kLightBarSrcH);
-        const std::wstring wlbl = TruncateTextToWidth(BuildWaveLabel(d), 124, false);
-        DrawRowLabelLeft(dev, wlbl.c_str(), rx + 10.0f, ry, rh);
+        const std::wstring wlbl = TruncateTextToWidth(BuildWaveLabel(d), 118, false);
+        DrawRowLabelLeft(dev, wlbl.c_str(), rx + 15.0f, ry, rh);
 
         wchar_t mm[8]{}, ss[8]{};
         std::swprintf(mm, 8, L"%02d", d.remSec / 60);
@@ -1298,7 +1313,7 @@ void DrawReducedCard(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudDa
     wchar_t rewardBuf[16]{};
     std::swprintf(rewardBuf, 16, L"%d", d.waveReward);
     wchar_t pointsBuf[24]{};
-    std::swprintf(pointsBuf, 24, L"%08llu", static_cast<unsigned long long>(d.acquiredHearts));
+    std::swprintf(pointsBuf, 24, L"%llu", static_cast<unsigned long long>(d.acquiredHearts));
     wchar_t supBuf[16]{};
     std::swprintf(supBuf, 16, L"%d%%", d.suppressedPct);
     const std::wstring mvpNameShort = TruncateTextToWidth(d.mvpName, 74, false);
@@ -1324,7 +1339,7 @@ void DrawReducedCard(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudDa
     for (int i = 0; i < 6; ++i) {
         const float ry = static_cast<float>(by + 29 + (i + 1) * 37);
         ui::Renderer::DrawCoopHudSubRect(dev, rx, ry, rw, rh, kLightBarSrcX, kLightBarSrcY, kLightBarSrcW, kLightBarSrcH);
-        DrawRowLabelLeft(dev, rdefs[i].label, rx + 10.0f, ry, rh);
+        DrawRowLabelLeft(dev, rdefs[i].label, rx + 15.0f, ry, rh);
         const float badgeX = rx + rw - 6.0f - static_cast<float>(rdefs[i].srcW);
         const float badgeY = ry + (rh - static_cast<float>(rdefs[i].srcH)) * 0.5f;
         DrawDarkBadgeAndText(dev, badgeX, badgeY,
@@ -1333,8 +1348,9 @@ void DrawReducedCard(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudDa
                              rdefs[i].value);
     }
 
-    if (pointerValid && !outTip.active && !d.playerDmgs.empty() &&
-        (lo.maiorDanoRect.contains(mx, my) || lo.mvpRect.contains(mx, my))) {
+    if (pointerValid && !outTip.active && lo.mvpRect.contains(mx, my)) {
+        FillMvpTooltip(d, mx, my, outTip);
+    } else if (pointerValid && !outTip.active && !d.playerDmgs.empty() && lo.maiorDanoRect.contains(mx, my)) {
         outTip.active = true;
         outTip.cursorX = mx;
         outTip.cursorY = my;
