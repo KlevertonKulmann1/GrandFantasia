@@ -1,6 +1,6 @@
-#VERSION=v1.0.69
-#COMMIT=51c0e7c
-#MANIFEST_SHA=674ed1b93ed5
+#VERSION=v1.0.70
+#COMMIT=856ae81
+#MANIFEST_SHA=4e695dbc24a4
 #FILES=594
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -533,7 +533,7 @@ e6ec58b83525bde2d83f02b38a6976a44e9236a4|data/Translate/T_PointAbility.ini
 f7dd6ac769de5170e2d57f8fb603478d34b17272|data/Translate/T_RecommendEvents.ini
 f8ef4024725376dccd3aa999f885ff01531fcb3a|data/Translate/T_RideCombo.ini
 6fe21b1aa728a47ac8cb992599b526c982fdf991|data/Translate/T_Spell.ini
-c0847a8323363e8bc069343624bd3458c4b1dddd|data/Translate/T_TextIndex.ini
+1a429c081514f3d513f0577d7f62b921fa83e723|data/Translate/T_TextIndex.ini
 baaab1eb65dd591a4778b26ee4571c43d398a7c4|data/Translate/T_Title.ini
 8e4c5c4a0f5fb12e7e45e10381dabdac85bfbdd9|data/Translate/T_VIP.ini
 4cdc6889b926e6120fb3b58f8ecdc88000d6aee7|data/db/T_Achievement.ini
