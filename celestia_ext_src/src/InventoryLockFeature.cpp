@@ -1,5 +1,6 @@
 #include "InventoryLockFeature.hpp"
 #include "ColorPopoverSprites.hpp"
+#include "CoopArenaHudFeature.hpp"
 #include "D3D9Hook.hpp"
 #include "GameStructs.hpp"
 #include "HookEngine.hpp"
@@ -453,6 +454,7 @@ void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& out
     }
 
     ItemTimerFeature::CollectOverlayOccluderRect(&outOccluders);
+    CoopArenaHudFeature::CollectOverlayOccluderRect(&outOccluders);
 }
 
 void DrawTooltip(IDirect3DDevice9* dev, const gf::RectI32& anchor, const wchar_t* panelTitle) {
@@ -988,6 +990,10 @@ void __cdecl HookedUpdateMouseButtons() {
                                           timerSuppressLmb, timerSuppressRmb,
                                           timerSuppressKey, timerHandledDrop);
 
+    bool coopSuppressLmb = false;
+    bool coopSuppressRmb = false;
+    CoopArenaHudFeature::GetInputSuppression(curX, curY, dragging, coopSuppressLmb, coopSuppressRmb);
+
     if (searchFocused || timerSuppressKey) {
         uint8_t* diKey = *reinterpret_cast<uint8_t* const*>(gf::addr::g_pDiKeyObj);
         if (gf::IsValidPtr(diKey)) {
@@ -997,9 +1003,9 @@ void __cdecl HookedUpdateMouseButtons() {
 
     const bool altHeld  = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
 
-    const bool wantSuppressLmb = timerSuppressLmb || overButton || overRowTab || overSearchBar || overColorPopover ||
+    const bool wantSuppressLmb = coopSuppressLmb || timerSuppressLmb || overButton || overRowTab || overSearchBar || overColorPopover ||
                                  colorHueDragging || brushActive || (overEditSlot && !dragging);
-    const bool wantSuppressRmb = timerSuppressRmb || overButton || overRowTab || overSearchBar || overColorPopover ||
+    const bool wantSuppressRmb = coopSuppressRmb || timerSuppressRmb || overButton || overRowTab || overSearchBar || overColorPopover ||
                                  colorHueDragging || brushActive || (overEditSlot && !dragging);
     const bool wantSuppressMmb = overColorPopover || colorHueDragging || brushActive ||
                                  (overEditSlot && !dragging) || (altHeld && overAnySlot && !dragging);
@@ -1056,6 +1062,7 @@ void InventoryLockFeature::RemoveInputHook() {
 void InventoryLockFeature::OnLostDevice() {
     ui::Renderer::OnLostDevice();
     ItemTimerFeature::OnLostDevice();
+    CoopArenaHudFeature::OnLostDevice();
 }
 
 void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
@@ -1086,6 +1093,7 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         g_pressedRowPanelIdx = -1;
         g_pressedRowIdx      = -1;
         CloseColorPopover();
+        CoopArenaHudFeature::OnRender(dev, 0, 0);
         return;
     }
 
@@ -1478,6 +1486,7 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
         }
     }
 
+    CoopArenaHudFeature::OnRender(dev, mx, my);
     ItemTimerFeature::OnRender(dev, mx, my);
 }
 
@@ -1497,6 +1506,13 @@ bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
                             g_colorPopoverLayout.panelRect.contains(g_mouseX, g_mouseY));
     }
     if (allowTimerInput) {
+        if (CoopArenaHudFeature::OnWndProc(hWnd, msg, wParam, lParam, outResult)) {
+            if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+                std::lock_guard<std::mutex> lock(g_uiMutex);
+                g_focusedSearchIdx = -1;
+            }
+            return true;
+        }
         timerHandled = ItemTimerFeature::OnWndProc(hWnd, msg, wParam, lParam, outResult);
         if (timerHandled) {
             if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {

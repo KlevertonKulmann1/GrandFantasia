@@ -44,6 +44,8 @@ public:
                                    bool active, bool showDot = true, D3DCOLOR tint = 0xFFFFFFFFu);
     static void DrawTimerUiSubRect(IDirect3DDevice9* dev, float x, float y, float w, float h,
                                    int srcX, int srcY, int srcW, int srcH, D3DCOLOR tint = 0xFFFFFFFFu);
+    static void DrawCoopHudSubRect(IDirect3DDevice9* dev, float x, float y, float w, float h,
+                                   int srcX, int srcY, int srcW, int srcH, D3DCOLOR tint = 0xFFFFFFFFu);
     static void DrawActionBarKeyLabel(IDirect3DDevice9* dev, int menuSlotIdx, float slotX, float slotY);
     static void DrawTextLabel(IDirect3DDevice9* dev, const wchar_t* text, float x, float y, D3DCOLOR color, bool bold = false, bool shadow = true);
     static void DrawOutlinedTextLabel(IDirect3DDevice9* dev, const wchar_t* text, float x, float y,

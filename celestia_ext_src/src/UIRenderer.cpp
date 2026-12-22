@@ -1,6 +1,7 @@
 #include "UIRenderer.hpp"
 #include "ActionBarCharSprites.hpp"
 #include "ColorPopoverSprites.hpp"
+#include "CoopArenaHudSprites.hpp"
 #include "ItemTimerUiSprites.hpp"
 #include "LockButtonSprites.hpp"
 #include "Logger.hpp"
@@ -14,6 +15,7 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace ui {
 namespace {
@@ -61,6 +63,8 @@ IDirect3DTexture9*                             g_actionBarCharAtlas = nullptr;
 bool                                           g_actionBarCharAttempted = false;
 IDirect3DTexture9*                             g_timerUiSheetTex = nullptr;
 bool                                           g_timerUiSheetAttempted = false;
+IDirect3DTexture9*                             g_coopHudSheetTex = nullptr;
+bool                                           g_coopHudSheetAttempted = false;
 uint16_t                                       g_borderHue = 0;
 HFONT g_fontNormal = nullptr;
 HFONT g_fontBold   = nullptr;
@@ -692,6 +696,11 @@ void Renderer::OnLostDevice() {
         g_timerUiSheetTex = nullptr;
     }
     g_timerUiSheetAttempted = false;
+    if (g_coopHudSheetTex) {
+        g_coopHudSheetTex->Release();
+        g_coopHudSheetTex = nullptr;
+    }
+    g_coopHudSheetAttempted = false;
 }
 
 void Renderer::ReleaseAll() {
@@ -1182,6 +1191,258 @@ void Renderer::DrawTimerUiSubRect(IDirect3DDevice9* dev, float x, float y, float
     DrawTextureSubRect(dev, g_timerUiSheetTex,
                        static_cast<float>(kTimerUiTexSize),
                        static_cast<float>(kTimerUiTexSize),
+                       x, y, w, h, srcX, srcY, srcW, srcH, tint);
+}
+
+namespace {
+
+// Self-contained RFC 1950/1951 zlib inflate (stored, fixed Huffman, dynamic Huffman)
+// so embedded HUD sprite atlases decode with zero external DLL dependencies.
+struct HuffTree {
+    uint16_t counts[16]{};
+    uint16_t symbols[288]{};
+};
+
+void BuildHuffTree(HuffTree& tree, const uint8_t* lengths, int numSyms) {
+    std::memset(tree.counts, 0, sizeof(tree.counts));
+    for (int i = 0; i < numSyms; ++i) {
+        if (lengths[i] < 16) ++tree.counts[lengths[i]];
+    }
+    tree.counts[0] = 0;
+    uint16_t offs[16]{};
+    uint16_t sum = 0;
+    for (int bits = 1; bits <= 15; ++bits) {
+        offs[bits] = sum;
+        sum = static_cast<uint16_t>(sum + tree.counts[bits]);
+    }
+    for (int i = 0; i < numSyms; ++i) {
+        if (lengths[i] != 0 && lengths[i] < 16) {
+            tree.symbols[offs[lengths[i]]++] = static_cast<uint16_t>(i);
+        }
+    }
+}
+
+struct BitStream {
+    const uint8_t* src = nullptr;
+    size_t         len = 0;
+    size_t         pos = 0;
+    uint32_t       tag = 0;
+    int            cnt = 0;
+
+    bool Ensure(int n) {
+        while (cnt < n) {
+            if (pos >= len) return false;
+            tag |= static_cast<uint32_t>(src[pos++]) << cnt;
+            cnt += 8;
+        }
+        return true;
+    }
+
+    int ReadBits(int n, int base = 0) {
+        if (n == 0) return base;
+        if (!Ensure(n)) return -1;
+        const int val = static_cast<int>(tag & ((1u << n) - 1u));
+        tag >>= n;
+        cnt -= n;
+        return val + base;
+    }
+
+    int DecodeSym(const HuffTree& tree) {
+        int sum = 0;
+        int cur = 0;
+        for (int lenBits = 1; lenBits <= 15; ++lenBits) {
+            const int b = ReadBits(1);
+            if (b < 0) return -1;
+            cur = 2 * cur + b;
+            const int count = tree.counts[lenBits];
+            sum += count;
+            cur -= count;
+            if (cur < 0) {
+                const int idx = sum + cur;
+                return (idx >= 0 && idx < 288) ? static_cast<int>(tree.symbols[idx]) : -1;
+            }
+        }
+        return -1;
+    }
+};
+
+bool DecompressZlib(const uint8_t* src, size_t srcLen, uint8_t* dst, size_t dstCap, size_t& outLen) {
+    outLen = 0;
+    if (!src || srcLen < 6 || !dst) return false;
+    const uint8_t cmf = src[0];
+    const uint8_t flg = src[1];
+    if ((cmf & 0x0Fu) != 8u || (((static_cast<uint16_t>(cmf) << 8) | flg) % 31u) != 0u || (flg & 0x20u) != 0u) {
+        return false;
+    }
+
+    static constexpr uint8_t kClcOrder[19] = {
+        16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15
+    };
+    static constexpr uint8_t kLenBits[30] = {
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, 6
+    };
+    static constexpr uint16_t kLenBase[30] = {
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+        35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 323
+    };
+    static constexpr uint8_t kDistBits[30] = {
+        0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
+        7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13
+    };
+    static constexpr uint16_t kDistBase[30] = {
+        1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+        257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577
+    };
+
+    HuffTree fixedLit{}, fixedDist{};
+    {
+        uint8_t fl[288]{};
+        for (int i = 0; i <= 143; ++i) fl[i] = 8;
+        for (int i = 144; i <= 255; ++i) fl[i] = 9;
+        for (int i = 256; i <= 279; ++i) fl[i] = 7;
+        for (int i = 280; i <= 287; ++i) fl[i] = 8;
+        BuildHuffTree(fixedLit, fl, 288);
+        uint8_t fd[32]{};
+        for (int i = 0; i < 32; ++i) fd[i] = 5;
+        BuildHuffTree(fixedDist, fd, 32);
+    }
+
+    BitStream bs{src, srcLen - 4, 2, 0, 0};
+    size_t wp = 0;
+    int bfinal = 0;
+    HuffTree dynLit{}, dynDist{}, codeTree{};
+    uint8_t lengths[320]{};
+
+    do {
+        bfinal = bs.ReadBits(1);
+        const int btype = bs.ReadBits(2);
+        if (bfinal < 0 || btype < 0 || btype == 3) return false;
+
+        if (btype == 0) {
+            bs.tag = 0;
+            bs.cnt = 0;
+            if (bs.pos + 4 > bs.len) return false;
+            const uint16_t ulen = static_cast<uint16_t>(bs.src[bs.pos]) |
+                                  (static_cast<uint16_t>(bs.src[bs.pos + 1]) << 8);
+            const uint16_t inv = static_cast<uint16_t>(bs.src[bs.pos + 2]) |
+                                 (static_cast<uint16_t>(bs.src[bs.pos + 3]) << 8);
+            bs.pos += 4;
+            if (ulen != static_cast<uint16_t>(~inv) || bs.pos + ulen > bs.len || wp + ulen > dstCap) {
+                return false;
+            }
+            std::memcpy(dst + wp, bs.src + bs.pos, ulen);
+            bs.pos += ulen;
+            wp += ulen;
+            continue;
+        }
+
+        const HuffTree* lt = &fixedLit;
+        const HuffTree* dt = &fixedDist;
+        if (btype == 2) {
+            const int hlit  = bs.ReadBits(5, 257);
+            const int hdist = bs.ReadBits(5, 1);
+            const int hclen = bs.ReadBits(4, 4);
+            if (hlit < 257 || hlit > 286 || hdist < 1 || hdist > 32 || hclen < 4) return false;
+
+            std::memset(lengths, 0, sizeof(lengths));
+            for (int i = 0; i < hclen; ++i) {
+                const int v = bs.ReadBits(3);
+                if (v < 0) return false;
+                lengths[kClcOrder[i]] = static_cast<uint8_t>(v);
+            }
+            BuildHuffTree(codeTree, lengths, 19);
+
+            const int total = hlit + hdist;
+            int idx = 0;
+            while (idx < total) {
+                const int sym = bs.DecodeSym(codeTree);
+                if (sym < 0) return false;
+                int rep = 1;
+                uint8_t val = static_cast<uint8_t>(sym);
+                if (sym == 16) {
+                    if (idx == 0) return false;
+                    val = lengths[idx - 1];
+                    rep = bs.ReadBits(2, 3);
+                } else if (sym == 17) {
+                    val = 0;
+                    rep = bs.ReadBits(3, 3);
+                } else if (sym == 18) {
+                    val = 0;
+                    rep = bs.ReadBits(7, 11);
+                }
+                if (rep < 1 || idx + rep > total) return false;
+                for (int r = 0; r < rep; ++r) lengths[idx++] = val;
+            }
+            BuildHuffTree(dynLit, lengths, hlit);
+            BuildHuffTree(dynDist, lengths + hlit, hdist);
+            lt = &dynLit;
+            dt = &dynDist;
+        }
+
+        for (;;) {
+            const int sym = bs.DecodeSym(*lt);
+            if (sym < 0) return false;
+            if (sym == 256) break;
+            if (sym < 256) {
+                if (wp >= dstCap) return false;
+                dst[wp++] = static_cast<uint8_t>(sym);
+            } else {
+                const int li = sym - 257;
+                if (li < 0 || li >= 30) return false;
+                const int matchLen = bs.ReadBits(kLenBits[li], kLenBase[li]);
+                const int dsym = bs.DecodeSym(*dt);
+                if (matchLen < 3 || dsym < 0 || dsym >= 30) return false;
+                const int dist = bs.ReadBits(kDistBits[dsym], kDistBase[dsym]);
+                if (dist <= 0 || static_cast<size_t>(dist) > wp || wp + static_cast<size_t>(matchLen) > dstCap) {
+                    return false;
+                }
+                for (int k = 0; k < matchLen; ++k) {
+                    dst[wp] = dst[wp - static_cast<size_t>(dist)];
+                    ++wp;
+                }
+            }
+        }
+    } while (!bfinal);
+
+    outLen = wp;
+    return true;
+}
+
+} // namespace
+
+void Renderer::DrawCoopHudSubRect(IDirect3DDevice9* dev, float x, float y, float w, float h,
+                                  int srcX, int srcY, int srcW, int srcH, D3DCOLOR tint) {
+    if (!dev || w <= 0.0f || h <= 0.0f || srcW <= 0 || srcH <= 0) return;
+    if (!g_coopHudSheetTex && !g_coopHudSheetAttempted) {
+        g_coopHudSheetAttempted = true;
+        std::vector<uint8_t> raw(kCoopHudRawSize, 0);
+        size_t decodedLen = 0;
+        if (!DecompressZlib(kCoopHudZlibData, kCoopHudZlibSize, raw.data(), raw.size(), decodedLen) ||
+            decodedLen != kCoopHudRawSize) {
+            celog::Write("CoopHudSheet DecompressZlib failed: decoded=%u expected=%u",
+                         static_cast<unsigned>(decodedLen),
+                         static_cast<unsigned>(kCoopHudRawSize));
+        } else {
+            D3DLOCKED_RECT lr{};
+            IDirect3DTexture9* tex = CreateBlankAtlasTexture(dev, kCoopHudTexSize, lr, "CoopHudSheet");
+            if (tex) {
+                auto* rows = static_cast<uint8_t*>(lr.pBits);
+                const size_t rowBytes = static_cast<size_t>(kCoopHudSheetW) * 4u;
+                for (int py = 0; py < kCoopHudSheetH; ++py) {
+                    std::memcpy(rows + py * lr.Pitch,
+                                raw.data() + static_cast<size_t>(py) * rowBytes,
+                                rowBytes);
+                }
+                tex->UnlockRect(0);
+                g_coopHudSheetTex = tex;
+            }
+        }
+    }
+    if (!g_coopHudSheetTex) return;
+    DrawTextureSubRect(dev, g_coopHudSheetTex,
+                       static_cast<float>(kCoopHudTexSize),
+                       static_cast<float>(kCoopHudTexSize),
                        x, y, w, h, srcX, srcY, srcW, srcH, tint);
 }
 

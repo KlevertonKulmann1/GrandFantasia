@@ -1,4 +1,5 @@
 #include "AutoSortHook.hpp"
+#include "CoopArenaHudFeature.hpp"
 #include "D3D9Hook.hpp"
 #include "InventoryLockFeature.hpp"
 #include "ItemTimerFeature.hpp"
@@ -27,6 +28,9 @@ DWORD WINAPI InitWorker(LPVOID) {
     const bool okTimer = feat::ItemTimerFeature::InstallHooks();
     celog::Write("ItemTimerFeature::InstallHooks=%d", okTimer ? 1 : 0);
 
+    const bool okCoopHud = feat::CoopArenaHudFeature::InstallHooks();
+    celog::Write("CoopArenaHudFeature::InstallHooks=%d", okCoopHud ? 1 : 0);
+
     dx9::Callbacks cb{};
     cb.onRender     = feat::InventoryLockFeature::OnRender;
     cb.onLostDevice = feat::InventoryLockFeature::OnLostDevice;
@@ -51,8 +55,10 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
     } else if (reason == DLL_PROCESS_DETACH) {
         dx9::Shutdown();
         feat::InventoryLockFeature::RemoveInputHook();
+        feat::CoopArenaHudFeature::RemoveHooks();
         feat::ItemTimerFeature::RemoveHooks();
         feat::RemoveAutoSortHook();
+        feat::CoopArenaHudFeature::Shutdown();
         feat::ItemTimerFeature::Shutdown();
         ui::Renderer::ReleaseAll();
         feat::SlotLockManager::ClearCache();
