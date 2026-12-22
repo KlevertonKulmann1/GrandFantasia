@@ -212,8 +212,9 @@ std::string GetIniPathForChar(const std::string& charKey) {
 }
 
 void LoadSettingsForCharLocked() {
-    const std::string charName = gf::GetLocalPlayerName();
-    if (charName.empty()) return;
+    const char* rawName = gf::GetLocalPlayerName();
+    if (!rawName || rawName[0] == '\0') return;
+    const std::string charName(rawName);
     if (g_loadedCharKey == charName) return;
 
     g_loadedCharKey = charName;
@@ -1183,7 +1184,8 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
         outTip.cursorX = mx;
         outTip.cursorY = my;
         outTip.title = L"Ranking de Dano";
-        const std::wstring localName = Cp1252ToWide(gf::GetLocalPlayerName());
+        const char* rawLocalName = gf::GetLocalPlayerName();
+        const std::wstring localName = rawLocalName ? Cp1252ToWide(rawLocalName) : std::wstring{};
         const size_t showN = (std::min)(static_cast<size_t>(6), d.playerDmgs.size());
         for (size_t i = 0; i < showN; ++i) {
             const auto& pe = d.playerDmgs[i];
@@ -1335,6 +1337,7 @@ void CoopArenaHudFeature::RemoveHooks() {
 
 void CoopArenaHudFeature::OnRender(IDirect3DDevice9* dev, int32_t mouseX, int32_t mouseY) {
     uint8_t* player = gf::GetLocalPlayer();
+    uint8_t* mgr    = gf::GetItemContainerMgr();
     int vpW = 0, vpH = 0;
     dx9::GetViewportSize(vpW, vpH);
 
@@ -1342,7 +1345,7 @@ void CoopArenaHudFeature::OnRender(IDirect3DDevice9* dev, int32_t mouseX, int32_
     CoopHudData snapshot{};
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        if (!player || gf::IsLoadingScreenActive()) {
+        if (!player || !mgr || gf::IsLoadingScreenActive()) {
             g_data.active = false;
             g_layout = {};
             g_draggingWnd = false;
@@ -1417,7 +1420,11 @@ void CoopArenaHudFeature::GetInputSuppression(int32_t mouseX, int32_t mouseY, bo
 
     std::lock_guard<std::mutex> lock(g_mutex);
     const uint32_t now = GetTickCount();
-    const bool cooldownActive = static_cast<int32_t>(g_suppressUntilTick - now) > 0;
+    const bool cooldownActive = (g_suppressUntilTick != 0) &&
+                                (static_cast<int32_t>(g_suppressUntilTick - now) > 0);
+    if (!cooldownActive) {
+        g_suppressUntilTick = 0;
+    }
     if (g_draggingWnd || g_draggingScroll || cooldownActive) {
         outSuppressLmb = true;
         outSuppressRmb = true;
