@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 
 set SRC_DIR=%~dp0src
 set OUT_DLL=%~dp0..\CelestiaExt.dll
-set SOURCES="%SRC_DIR%\DllMain.cpp" "%SRC_DIR%\HookEngine.cpp" "%SRC_DIR%\D3D9Hook.cpp" "%SRC_DIR%\UIRenderer.cpp" "%SRC_DIR%\SlotLockManager.cpp" "%SRC_DIR%\AutoSortHook.cpp" "%SRC_DIR%\InventoryLockFeature.cpp" "%SRC_DIR%\ItemTimerFeature.cpp"
+set SOURCES="%SRC_DIR%\DllMain.cpp" "%SRC_DIR%\HookEngine.cpp" "%SRC_DIR%\D3D9Hook.cpp" "%SRC_DIR%\UIRenderer.cpp" "%SRC_DIR%\SlotLockManager.cpp" "%SRC_DIR%\AutoSortHook.cpp" "%SRC_DIR%\InventoryLockFeature.cpp" "%SRC_DIR%\ItemTimerFeature.cpp" "%SRC_DIR%\CoopArenaHudFeature.cpp"
 
 :: 1. Prefer 32-bit MinGW-w64 if in PATH
 where i686-w64-mingw32-g++ >nul 2>&1
