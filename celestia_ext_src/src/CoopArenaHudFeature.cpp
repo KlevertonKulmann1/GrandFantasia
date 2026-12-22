@@ -97,6 +97,7 @@ struct CoopHudData {
     int                           killRatePct = 0;
     std::wstring                  mvpName;
     uint64_t                      mvpDmg = 0;
+    uint64_t                      mvpKills = 0;
     std::wstring                  topDmgName;
     uint64_t                      topDmgVal = 0;
     std::vector<CoopPlayerDmgEntry> playerDmgs;
@@ -356,7 +357,16 @@ bool ParseCoopPacketLocked(const char* rawText) {
     g_data.suppressedPct  = (std::max)(0, (std::min)(100, std::atoi(f[11].c_str())));
     g_data.killRatePct    = (std::max)(0, (std::min)(100, std::atoi(f[12].c_str())));
     g_data.mvpName        = (f[13] == "-" || f[13].empty()) ? L"-" : Cp1252ToWide(f[13]);
-    g_data.mvpDmg         = std::strtoull(f[14].c_str(), nullptr, 10);
+    {
+        const size_t colonPos = f[14].find(':');
+        if (colonPos != std::string::npos) {
+            g_data.mvpDmg   = std::strtoull(f[14].substr(0, colonPos).c_str(), nullptr, 10);
+            g_data.mvpKills = std::strtoull(f[14].substr(colonPos + 1).c_str(), nullptr, 10);
+        } else {
+            g_data.mvpDmg   = std::strtoull(f[14].c_str(), nullptr, 10);
+            g_data.mvpKills = 0;
+        }
+    }
 
     g_data.playerDmgs.clear();
     g_data.topDmgName = L"-";
@@ -731,7 +741,7 @@ HudLayout ComputeHudLayoutLocked(int vpW, int vpH) {
         lo.toggleBtnRect = ScaleRect(posX, posY, sc, 647.0f, 2.0f, 18.0f, 18.0f);
         lo.maiorDanoRect = ScaleRect(posX, posY, sc, 370.0f, 187.0f, 255.0f, 33.0f);
         lo.supprRect     = ScaleRect(posX, posY, sc, 370.0f, 222.0f, 255.0f, 23.0f);
-        lo.mvpRect       = ScaleRect(posX, posY, sc, 46.0f, 385.0f, 281.0f, 54.0f);
+        lo.mvpRect       = ScaleRect(posX, posY, sc, 55.0f, 411.0f, 257.0f, 33.0f);
         lo.enemyBoxRect  = ScaleRect(posX, posY, sc, 365.0f, 252.0f, 260.0f, 203.0f);
         lo.scrollTrackRect = ScaleRect(posX, posY, sc, 611.0f, 265.0f, 12.0f, 176.0f);
 
@@ -940,7 +950,7 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
         ui::Renderer::DrawOutlinedTextLabel(dev, title.c_str(),
                                             static_cast<float>(bx) + 28.0f * sc,
                                             static_cast<float>(by) + 4.0f * sc,
-                                            0xFFFCEB9Au, 0xD822140Au, true);
+                                            0xFFFFFF00u, 0xEC000000u, true);
 
         const bool overBtn = pointerValid && lo.toggleBtnRect.contains(mx, my);
         const int st = (overBtn && g_togglePressed) ? 2 : (overBtn ? 1 : 0);
@@ -1151,29 +1161,45 @@ void DrawExpandedBook(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudD
                                       0xFF56422Cu, 1.0f);
     }
 
-    // 8. Left Page Bottom: MVP dark bar (x=46, y=385, w=281, h=54).
+    // 8. Left Page Bottom: MVP dark bar (box interior x=60..305, y=418..437).
     {
-        const float mvpY = static_cast<float>(by) + 394.0f * sc;
-        const float mvpH = 36.0f * sc;
-        const std::wstring mvpDmgTxt = (d.mvpDmg > 0) ? FormatCompactValue(d.mvpDmg) : L"0";
-        int lw = 0, lh = 0, dw = 0, dh = 0;
+        const float boxLeft  = static_cast<float>(bx) + 66.0f * sc;
+        const float boxRight = static_cast<float>(bx) + 299.0f * sc;
+        const float mvpY     = static_cast<float>(by) + 417.0f * sc;
+        const float mvpH     = 22.0f * sc;
+        const std::wstring killTxt = std::to_wstring(d.mvpKills) +
+                                     ((d.mvpKills == 1) ? L" abate" : L" abates");
+        int lw = 0, lh = 0, kw = 0, kh = 0;
         ui::Renderer::MeasureTextLabel(L"MVP", true, lw, lh);
-        ui::Renderer::MeasureTextLabel(mvpDmgTxt.c_str(), true, dw, dh);
-        ui::Renderer::DrawTextLabel(dev, L"MVP",
-                                    static_cast<float>(bx) + 60.0f * sc,
-                                    mvpY + (mvpH - static_cast<float>(lh)) * 0.5f,
-                                    0xFFFFDF8Eu, true, true);
-        const int maxNameW = static_cast<int>(170.0f * sc - static_cast<float>(dw));
+        ui::Renderer::MeasureTextLabel(killTxt.c_str(), true, kw, kh);
+
+        const float padX     = 8.0f * sc;
+        const float nameMinX = boxLeft + static_cast<float>(lw) + padX;
+        const float nameMaxX = boxRight - static_cast<float>(kw) - padX;
+        const int   availW   = static_cast<int>(nameMaxX - nameMinX);
+        const int   maxNameW = (availW > 24) ? availW : 24;
         const std::wstring mvpDisp = TruncateTextToWidth(d.mvpName, maxNameW, false);
+
         int nw = 0, nh = 0;
         ui::Renderer::MeasureTextLabel(mvpDisp.c_str(), false, nw, nh);
+        float nameX = (boxLeft + boxRight - static_cast<float>(nw)) * 0.5f;
+        if (nameX < nameMinX) nameX = nameMinX;
+        if (nameX + static_cast<float>(nw) > nameMaxX) {
+            const float clamped = nameMaxX - static_cast<float>(nw);
+            nameX = (clamped > nameMinX) ? clamped : nameMinX;
+        }
+
+        ui::Renderer::DrawTextLabel(dev, L"MVP",
+                                    boxLeft,
+                                    mvpY + (mvpH - static_cast<float>(lh)) * 0.5f,
+                                    0xFFFFDF8Eu, true, true);
         ui::Renderer::DrawTextLabel(dev, mvpDisp.c_str(),
-                                    static_cast<float>(bx) + 104.0f * sc,
+                                    nameX,
                                     mvpY + (mvpH - static_cast<float>(nh)) * 0.5f,
                                     0xFFFFFAEEu, false, true);
-        ui::Renderer::DrawTextLabel(dev, mvpDmgTxt.c_str(),
-                                    static_cast<float>(bx) + 312.0f * sc - static_cast<float>(dw),
-                                    mvpY + (mvpH - static_cast<float>(dh)) * 0.5f,
+        ui::Renderer::DrawTextLabel(dev, killTxt.c_str(),
+                                    boxRight - static_cast<float>(kw),
+                                    mvpY + (mvpH - static_cast<float>(kh)) * 0.5f,
                                     0xFFFFFAEEu, true, true);
     }
 
@@ -1228,7 +1254,7 @@ void DrawReducedCard(IDirect3DDevice9* dev, const HudLayout& lo, const CoopHudDa
         const std::wstring title = TruncateTextToWidth(BuildWindowTitle(d), 205, true);
         ui::Renderer::DrawOutlinedTextLabel(dev, title.c_str(),
                                             static_cast<float>(bx + 18), static_cast<float>(by + 4),
-                                            0xFFFCEB9Au, 0xD822140Au, true);
+                                            0xFFFFFF00u, 0xEC000000u, true);
 
         const bool overBtn = pointerValid && lo.toggleBtnRect.contains(mx, my);
         const int st = (overBtn && g_togglePressed) ? 2 : (overBtn ? 1 : 0);
