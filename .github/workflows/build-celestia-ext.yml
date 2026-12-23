@@ -31,6 +31,7 @@ jobs:
             celestia_ext_src/src/InventoryLockFeature.cpp \
             celestia_ext_src/src/ItemTimerFeature.cpp \
             celestia_ext_src/src/CoopArenaHudFeature.cpp \
+            celestia_ext_src/src/RunwayWrapFeature.cpp \
             -luser32 -lgdi32 -ld3d9
 
       - name: Upload CelestiaExt.dll artifact

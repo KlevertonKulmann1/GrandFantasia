@@ -10,6 +10,7 @@ namespace addr {
     constexpr uintptr_t g_pInventoryUI       = 0xde5890; // CInventoryUI* (container_type 0)
     constexpr uintptr_t g_pElfInventoryUI    = 0xde5a90; // CElfInventoryUI* (container_type 8)
     constexpr uintptr_t g_pStorageUI         = 0xde5ab8; // CStorageUI* (container_type 4)
+    constexpr uintptr_t g_pStarAvenueWnd     = 0xde5bbc; // CStarAvenueWnd*
     constexpr uintptr_t g_pItemDataMgr       = 0xdea3bc; // CItemDataMgr*
     constexpr uintptr_t g_pDragMgr           = 0xde5858; // CDragMgr* (+0x04 isDragging byte)
     constexpr uintptr_t g_pDiMouseObj        = 0xddff2c; // DirectInput mouse state (+0x81/+0x83 LMB, +0xA1/+0xA3 RMB)
@@ -37,6 +38,7 @@ namespace addr {
     constexpr uintptr_t fnAutoSort           = 0x6b9b00; // void __thiscall(CItemContainerMgr*, int containerType)
     constexpr uintptr_t fnSendAutoSortPacket = 0x646a90; // void __cdecl(int containerType, vec*, vec*, vec*, vec*)
     constexpr uintptr_t fnUpdateMouseButtons = 0xa3fe80; // void __cdecl()
+    constexpr uintptr_t fnTextSetText        = 0xa1ff80; // void __thiscall CText::SetText(const char*, uint32_t color, uint32_t unk)
 } // namespace addr
 
 struct RectI32 {
