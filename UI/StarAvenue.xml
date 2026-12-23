@@ -177,7 +177,7 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="50020" WindowText="" WindowLeft="31" WindowTop="270" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="50020" WindowText="" WindowLeft="31" WindowTop="270" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -185,7 +185,7 @@
                 <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="50021" WindowText="" WindowLeft="31" WindowTop="316" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="50021" WindowText="" WindowLeft="31" WindowTop="330" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -281,7 +281,7 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="51020" WindowText="" WindowLeft="131" WindowTop="270" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="51020" WindowText="" WindowLeft="131" WindowTop="270" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -289,7 +289,7 @@
                 <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="51021" WindowText="" WindowLeft="131" WindowTop="316" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="51021" WindowText="" WindowLeft="131" WindowTop="330" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -385,7 +385,7 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="52020" WindowText="" WindowLeft="231" WindowTop="270" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="52020" WindowText="" WindowLeft="231" WindowTop="270" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -393,7 +393,7 @@
                 <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="52021" WindowText="" WindowLeft="231" WindowTop="316" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="52021" WindowText="" WindowLeft="231" WindowTop="330" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -489,7 +489,7 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="53020" WindowText="" WindowLeft="331" WindowTop="270" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="53020" WindowText="" WindowLeft="331" WindowTop="270" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -497,7 +497,7 @@
                 <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="53021" WindowText="" WindowLeft="331" WindowTop="316" WindowHeight="73" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="53021" WindowText="" WindowLeft="331" WindowTop="330" WindowHeight="73" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -593,7 +593,7 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54020" WindowText="" WindowLeft="440" WindowTop="270" WindowHeight="70" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54020" WindowText="" WindowLeft="439" WindowTop="270" WindowHeight="72" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -601,7 +601,7 @@
                 <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54021" WindowText="" WindowLeft="440" WindowTop="316" WindowHeight="70" WindowWidth="44" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54021" WindowText="" WindowLeft="439" WindowTop="330" WindowHeight="72" WindowWidth="54" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -609,7 +609,7 @@
                 <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54022" WindowText="" WindowLeft="440" WindowTop="362" WindowHeight="70" WindowWidth="13" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54022" WindowText="" WindowLeft="439" WindowTop="362" WindowHeight="72" WindowWidth="13" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
@@ -617,7 +617,7 @@
                 <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54023" WindowText="" WindowLeft="440" WindowTop="375" WindowHeight="70" WindowWidth="13" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54023" WindowText="" WindowLeft="439" WindowTop="375" WindowHeight="72" WindowWidth="13" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
