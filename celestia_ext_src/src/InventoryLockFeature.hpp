@@ -8,6 +8,12 @@
 #endif
 #include <d3d9.h>
 #include <windows.h>
+#include <cstdint>
+#include <vector>
+
+namespace gf {
+struct RectI32;
+}
 
 namespace feat {
 
@@ -18,6 +24,7 @@ public:
     static void OnRender(IDirect3DDevice9* dev);
     static void OnLostDevice();
     static bool OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& outResult);
+    static void CollectVisibleWindowClips(uint8_t* selfRoot, const gf::RectI32& targetRect, std::vector<gf::RectI32>& outClips);
 };
 
 } // namespace feat

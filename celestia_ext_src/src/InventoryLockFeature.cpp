@@ -8,6 +8,7 @@
 #include "LockButtonSprites.hpp"
 #include "Logger.hpp"
 #include "RowLockSprites.hpp"
+#include "RunwayWrapFeature.hpp"
 #include "SlotLockManager.hpp"
 #include "UIRenderer.hpp"
 
@@ -1487,7 +1488,25 @@ void InventoryLockFeature::OnRender(IDirect3DDevice9* dev) {
     }
 
     CoopArenaHudFeature::OnRender(dev, mx, my);
+    RunwayWrapFeature::OnRender(dev);
     ItemTimerFeature::OnRender(dev, mx, my);
+}
+
+void InventoryLockFeature::CollectVisibleWindowClips(uint8_t* selfRoot, const gf::RectI32& targetRect, std::vector<gf::RectI32>& outClips) {
+    outClips.clear();
+    if (!gf::IsValidPtr(selfRoot)) return;
+    std::vector<gf::RectI32> occs;
+    CollectOccludingRectsAbove(selfRoot, occs);
+    {
+        std::lock_guard<std::mutex> lock(g_uiMutex);
+        if (g_colorPopoverPanelIdx >= 0 && g_colorPopoverLayout.visible) {
+            occs.push_back(g_colorPopoverLayout.panelRect);
+        }
+    }
+    outClips.push_back(targetRect);
+    for (const auto& occ : occs) {
+        SubtractRectFromList(outClips, occ);
+    }
 }
 
 bool InventoryLockFeature::OnWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& outResult) {

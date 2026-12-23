@@ -4,6 +4,7 @@
 #include "InventoryLockFeature.hpp"
 #include "ItemTimerFeature.hpp"
 #include "Logger.hpp"
+#include "RunwayWrapFeature.hpp"
 #include "SlotLockManager.hpp"
 #include "UIRenderer.hpp"
 
@@ -31,6 +32,9 @@ DWORD WINAPI InitWorker(LPVOID) {
     const bool okCoopHud = feat::CoopArenaHudFeature::InstallHooks();
     celog::Write("CoopArenaHudFeature::InstallHooks=%d", okCoopHud ? 1 : 0);
 
+    const bool okRunway = feat::RunwayWrapFeature::InstallHooks();
+    celog::Write("RunwayWrapFeature::InstallHooks=%d", okRunway ? 1 : 0);
+
     dx9::Callbacks cb{};
     cb.onRender     = feat::InventoryLockFeature::OnRender;
     cb.onLostDevice = feat::InventoryLockFeature::OnLostDevice;
@@ -55,9 +59,11 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
     } else if (reason == DLL_PROCESS_DETACH) {
         dx9::Shutdown();
         feat::InventoryLockFeature::RemoveInputHook();
+        feat::RunwayWrapFeature::RemoveHooks();
         feat::CoopArenaHudFeature::RemoveHooks();
         feat::ItemTimerFeature::RemoveHooks();
         feat::RemoveAutoSortHook();
+        feat::RunwayWrapFeature::Shutdown();
         feat::CoopArenaHudFeature::Shutdown();
         feat::ItemTimerFeature::Shutdown();
         ui::Renderer::ReleaseAll();
