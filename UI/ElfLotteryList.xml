@@ -121,12 +121,12 @@
                 </ButtonNode>
             </BaseWndProperty>
             <Style ParentNode="100" CtrlType="33554432" />
-            <BaseWndProperty WindowID="1010" WindowText="" WindowLeft="22" WindowTop="59" WindowHeight="378" WindowWidth="16" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="1010" WindowText="" WindowLeft="22" WindowTop="59" WindowHeight="378" WindowWidth="34" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="²Ó©úÅé" FontSize="10" FontColor="65535" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="100" CtrlType="33554432" />
             <BaseWndProperty WindowID="1040" WindowText="" WindowLeft="21" WindowTop="75" WindowHeight="378" WindowWidth="16" Visible="1" FixSize="0" Drag="0" Drop="0">
