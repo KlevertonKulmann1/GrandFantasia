@@ -1,7 +1,7 @@
-#VERSION=v1.0.77
-#COMMIT=213e0ad
-#MANIFEST_SHA=5720a6119587
-#FILES=596
+#VERSION=v1.0.78
+#COMMIT=a92341f
+#MANIFEST_SHA=7ee479207415
+#FILES=597
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
 f686275df70842b14f3e77eab636223a4f688196|ALAudio_old.dll
@@ -218,7 +218,8 @@ d124e783a3cf5c7ff3b1baecb8de61bf61ee773c|UI/MessageBoard.xml
 fa10e8f300a228d077d981a559dd01d466ebcda2|UI/NewStarCombo.xml
 cbf0e037e8a39a9a983cf5f65430270e2a0da050|UI/NodeLimitWnd.xml
 815eb18812cfb228f2d085dc3a1f7e42bf2ab61f|UI/Notify.xml
-305488e7b689a1875f3ca727b216efaafc6f8486|UI/OptimizeRecommendedEvents.xml
+5c01284d782e65196363c34a74763b04033e87a8|UI/OptimizeEventsWide.dds
+a630e1d87de2e0773b01da773b34c81c17293b8d|UI/OptimizeRecommendedEvents.xml
 d266114c42717e9d83c491a98492e30a55c6d1e5|UI/Option.xml
 f1b8e95ee0e7871c2b7f401fe3bceca2f55a3860|UI/Option_audio.xml
 0c507a2eaf6a2852ecf3619545e92df05f9ea271|UI/Option_case.xml
@@ -279,7 +280,7 @@ f13d9e4fc58712de09c39d1c33c1ba220269a23a|UI/SpellOverviewWide.dds
 7ef07303f20fc5283f18fd1c41e0b32a3976d6b7|UI/SpellStorage.xml
 b95f062220eb5000b316eabb173d9935a841cf93|UI/SpellView.xml
 e600f1dd64f1529ff512011ec092b07cc7a5c913|UI/SpellWndWide.dds
-83e358a4ef899d5ce929e58977860a0393d32ee6|UI/StarAvenue.xml
+56855b8cc08093908e6cd1cc7ab28a535e5c9e29|UI/StarAvenue.xml
 359603d028e9419bdbbfb9bd5c9d89ab914d1968|UI/StarCombo.xml
 6aa586276d7c867bbe98e31c298f50d719e5b493|UI/StarRewardList.xml
 c3d715ab32614e314ccc90c8b2f6467143218e8a|UI/StarShop.xml
