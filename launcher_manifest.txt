@@ -1,6 +1,6 @@
-#VERSION=v1.0.82
-#COMMIT=c599284
-#MANIFEST_SHA=4737b019eb1c
+#VERSION=v1.0.83
+#COMMIT=c03544d
+#MANIFEST_SHA=3861e85a1b0b
 #FILES=598
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -12,7 +12,7 @@ b856acf360fc7730bd67bb0876e22176471d27c9|DSETUP.dll
 b9737842ec2171d21e76bac34ddfe0ff34589caf|Font.ini
 d72eaa1149e0fcfd2df3112137e6253afdafbc96|GFLauncher.exe
 b1ddd8aaf73a337cbe7475972441ac56a0ced71a|GameDataFileList.txt
-6cb570347ed0018171c1b620f522a81fd3b88394|GrandFantasia.exe
+0756c57520220c843b36c0cd413fae166f9752b8|GrandFantasia.exe
 10d91cc53d19a62195b9a47cc6bca75232460287|Locate.ini
 7aeb6f2f50ab1b956ebdf6ddced0bdd3fc9f5cf4|LuncherMod.ini
 cbcd7af8e0e0037bc5c88f8ccd5a819e694b0624|Microsoft.VC80.CRT/Microsoft.VC80.CRT.manifest
@@ -42,7 +42,7 @@ d347444d2524d565ff68fb2664a1e8475832de6b|UI/Battlefield.xml
 8e99fe966811d0e1524a9d9f7f6b9cbf79a5a54f|UI/Battlefield_Result.xml
 839f8d54026efb20a176053106d71687ad5e0fe8|UI/Battlefield_Reward.xml
 2307579295093dae867fb76c6df7555031900772|UI/BeastsTowerInfo.xml
-8ef057d0558f3465382f4a42892caf6610347dd7|UI/BeastsTowerRegister.xml
+02832958c23dffcc5532ff969d95b587a0188be6|UI/BeastsTowerRegister.xml
 f6f7edc18b3ba9d28df13537765887904b83794b|UI/BeastsTowerWide.dds
 34836d5612249d43a22010fecc0d16ad00285a33|UI/BuyBackList.xml
 51af0eff480de8ba610459779d293916260fb9f6|UI/CandidatWindow.xml
