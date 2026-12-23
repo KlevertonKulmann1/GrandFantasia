@@ -1,6 +1,6 @@
-#VERSION=v1.0.72
-#COMMIT=97b7b05
-#MANIFEST_SHA=ebe927ad44cb
+#VERSION=v1.0.73
+#COMMIT=0fc2e8b
+#MANIFEST_SHA=4103afe8911a
 #FILES=594
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -533,7 +533,7 @@ e6ec58b83525bde2d83f02b38a6976a44e9236a4|data/Translate/T_PointAbility.ini
 f7dd6ac769de5170e2d57f8fb603478d34b17272|data/Translate/T_RecommendEvents.ini
 f8ef4024725376dccd3aa999f885ff01531fcb3a|data/Translate/T_RideCombo.ini
 6fe21b1aa728a47ac8cb992599b526c982fdf991|data/Translate/T_Spell.ini
-1a429c081514f3d513f0577d7f62b921fa83e723|data/Translate/T_TextIndex.ini
+cc3ebb73cf66bb44862c8bbe079959bbd46e6c0f|data/Translate/T_TextIndex.ini
 baaab1eb65dd591a4778b26ee4571c43d398a7c4|data/Translate/T_Title.ini
 8e4c5c4a0f5fb12e7e45e10381dabdac85bfbdd9|data/Translate/T_VIP.ini
 4cdc6889b926e6120fb3b58f8ecdc88000d6aee7|data/db/T_Achievement.ini
@@ -571,7 +571,7 @@ f598af6ba60cffd9a3208d299f3f29006809337b|data/db/T_RaceGroup.ini
 ac108e9f1298e136449e28dc144bdda096feeed8|data/db/T_RecommendEvents.ini
 f419f47b51381fc2b132558255826a42579fd5cc|data/db/T_RideCombo.ini
 7ceb0253234fb36478b514b0c5cfc82d280ebbf2|data/db/T_Spell.ini
-112b0bbc2f6f9feaf94242b93688224bc56d654f|data/db/T_TextIndex.ini
+9df8c1722f9cc3cc35b413de026c21d15ca3524e|data/db/T_TextIndex.ini
 c59d8b890591cc429a435377674a8a9d16681deb|data/db/T_Title.ini
 059a1e808ce65ea8062419cd868988a43e3bbff0|data/db/T_VIP.ini
 311a92b8a22b1a3d2a6416c611e6764449dce46c|data/shader/Bloom.fxo
