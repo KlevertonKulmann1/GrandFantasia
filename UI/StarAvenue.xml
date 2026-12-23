@@ -177,36 +177,36 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="50020" WindowText="" WindowLeft="30" WindowTop="269" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="50020" WindowText="" WindowLeft="31" WindowTop="271" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="50021" WindowText="" WindowLeft="30" WindowTop="289" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="50021" WindowText="" WindowLeft="31" WindowTop="315" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="50022" WindowText="" WindowLeft="30" WindowTop="309" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="50022" WindowText="" WindowLeft="31" WindowTop="357" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="50023" WindowText="" WindowLeft="30" WindowTop="329" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="50023" WindowText="" WindowLeft="31" WindowTop="373" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
             <BaseWndProperty WindowID="51000" WindowText="51000" WindowLeft="124" WindowTop="83" WindowHeight="80" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
@@ -281,36 +281,36 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="51020" WindowText="" WindowLeft="130" WindowTop="269" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="51020" WindowText="" WindowLeft="131" WindowTop="271" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="51021" WindowText="" WindowLeft="130" WindowTop="289" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="51021" WindowText="" WindowLeft="131" WindowTop="315" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="51022" WindowText="" WindowLeft="130" WindowTop="309" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="51022" WindowText="" WindowLeft="131" WindowTop="357" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="51023" WindowText="" WindowLeft="130" WindowTop="329" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="51023" WindowText="" WindowLeft="131" WindowTop="373" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
             <BaseWndProperty WindowID="52000" WindowText="52000" WindowLeft="224" WindowTop="83" WindowHeight="80" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
@@ -385,36 +385,36 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="52020" WindowText="" WindowLeft="230" WindowTop="269" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="52020" WindowText="" WindowLeft="231" WindowTop="271" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="52021" WindowText="" WindowLeft="230" WindowTop="289" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="52021" WindowText="" WindowLeft="231" WindowTop="315" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="52022" WindowText="" WindowLeft="230" WindowTop="309" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="52022" WindowText="" WindowLeft="231" WindowTop="357" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="52023" WindowText="" WindowLeft="230" WindowTop="329" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="52023" WindowText="" WindowLeft="231" WindowTop="373" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
             <BaseWndProperty WindowID="53000" WindowText="53000" WindowLeft="324" WindowTop="83" WindowHeight="80" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
@@ -489,36 +489,36 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="53020" WindowText="" WindowLeft="330" WindowTop="269" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="53020" WindowText="" WindowLeft="331" WindowTop="271" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="53021" WindowText="" WindowLeft="330" WindowTop="289" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="53021" WindowText="" WindowLeft="331" WindowTop="315" WindowHeight="73" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="53022" WindowText="" WindowLeft="330" WindowTop="309" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="53022" WindowText="" WindowLeft="331" WindowTop="357" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="53023" WindowText="" WindowLeft="330" WindowTop="329" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="53023" WindowText="" WindowLeft="331" WindowTop="373" WindowHeight="73" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
             <BaseWndProperty WindowID="54000" WindowText="54000" WindowLeft="433" WindowTop="83" WindowHeight="80" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
@@ -593,36 +593,36 @@
                 <SlotNode />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54020" WindowText="" WindowLeft="437" WindowTop="269" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54020" WindowText="" WindowLeft="440" WindowTop="271" WindowHeight="70" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54021" WindowText="" WindowLeft="437" WindowTop="289" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54021" WindowText="" WindowLeft="440" WindowTop="315" WindowHeight="70" WindowWidth="40" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54022" WindowText="" WindowLeft="437" WindowTop="309" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54022" WindowText="" WindowLeft="440" WindowTop="357" WindowHeight="70" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
             <Style ParentNode="10000" CtrlType="33554432" />
-            <BaseWndProperty WindowID="54023" WindowText="" WindowLeft="437" WindowTop="329" WindowHeight="74" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+            <BaseWndProperty WindowID="54023" WindowText="" WindowLeft="440" WindowTop="373" WindowHeight="70" WindowWidth="15" Visible="1" FixSize="0" Drag="0" Drop="0">
                 <BackGroundMap BGmap="Slot32.dds">
                     <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="0" NorUVHeight="0" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="8" FontColor="16777215" FontStyle="1" />
-                <TextNode TextAlign="0" MultiLine="0" />
+                <TextNode TextAlign="0" MultiLine="1" />
             </BaseWndProperty>
         </Container_Node>
     </BaseWndProperty>
