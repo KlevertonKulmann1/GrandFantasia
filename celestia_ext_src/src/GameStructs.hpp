@@ -594,27 +594,38 @@ inline void* ResolveItemIconD3D9Texture(uint32_t itemId) {
     return ResolvePoolD3D9Texture(0x0E, fileBuf);
 }
 
-inline bool IsPermanentHudDialog(const uint8_t* dlg) {
+// Transparent / floating / edge HUD dialogs that should never occlude overlays.
+inline bool IsTransparentHudOverlay(const uint8_t* dlg) {
     if (!IsValidPtr(dlg)) return true;
     const uintptr_t vtbl = *reinterpret_cast<const uintptr_t*>(dlg);
     switch (vtbl) {
         case 0x00CFAB4Cu: // CMenuWnd (Menu.xml)
         case 0x00CFFE9Cu: // CShortcutWnd (ShortcutBar.xml)
         case 0x00CFC834u: // CChannelWnd (Channel.xml - Chat)
-        case 0x00D049DCu: // CQuestTraceWnd (QuestTraceWnd.xml - Buscador)
-        case 0x00D0F264u: // QuestTrace secondary (QuestTraceWnd.xml)
         case 0x00D08AA4u: // CQuestAutoNotifyWnd (QuestAutoNotify.xml)
-        case 0x00D08C2Cu: // CRadarWnd (Radar.xml - Minimap)
-        case 0x00D08F94u: // CBasicCharWnd (BasicChar.xml)
-        case 0x00D0909Cu: // CTargetWnd (Target.xml)
         case 0x00D0918Cu: // CConstantMessageWnd (ConstantMessageWnd.xml)
         case 0x00D07C94u: // CNotifyWnd (Notify.xml)
         case 0x00D072D4u: // CCastingBarWnd (CastingBar.xml)
         case 0x00D05A84u: // CScreenMessageWnd (ScreenMessage.xml)
-        case 0x00D01224u: // CTinyClockWnd (TinyClock.xml)
         case 0x00D0F93Cu: // CProgressWnd (Progress.xml)
         case 0x00D0D58Cu: // CSceneEventStateWnd (SceneEventState.xml)
         case 0x00D007CCu: // CTreasureInfoWnd (TreasureInfo.xml)
+            return true;
+        default:
+            return false;
+    }
+}
+
+inline bool IsPermanentHudDialog(const uint8_t* dlg) {
+    if (IsTransparentHudOverlay(dlg)) return true;
+    const uintptr_t vtbl = *reinterpret_cast<const uintptr_t*>(dlg);
+    switch (vtbl) {
+        case 0x00D049DCu: // CQuestTraceWnd (QuestTraceWnd.xml - Buscador)
+        case 0x00D0F264u: // QuestTrace secondary (QuestTraceWnd.xml)
+        case 0x00D08C2Cu: // CRadarWnd (Radar.xml - Minimap)
+        case 0x00D08F94u: // CBasicCharWnd (BasicChar.xml)
+        case 0x00D0909Cu: // CTargetWnd (Target.xml)
+        case 0x00D01224u: // CTinyClockWnd (TinyClock.xml)
             return true;
         default:
             return false;
