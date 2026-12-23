@@ -1,6 +1,6 @@
-#VERSION=v1.0.70
-#COMMIT=856ae81
-#MANIFEST_SHA=4e695dbc24a4
+#VERSION=v1.0.71
+#COMMIT=ee98b16
+#MANIFEST_SHA=af1bedf2ce0e
 #FILES=594
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -459,7 +459,7 @@ a9b50620b05150840aba520ee9ca81ba2d241b80|UI/title1.dds
 154c7cef3def8153f73a499172c78cd394c434dd|UI/uiobj01.dds
 7e800eea905e3a90b34e3ca8e13144db9dd3fd81|UI/uiobj02.dds
 3fbd912d86d8e2e6666ebf547286b9ab5f07be58|UI/uiobj03.dds
-e8ce4b259792bb0a1d9622fbcf59ecf8c60a0133|UI/uiobj04.dds
+75b4c4a1e736e1377b33bca4c40bbfb21c62815a|UI/uiobj04.dds
 4e3eb811a821d0ad9be7bd0e70d66bdc8fa2e794|UI/uiobj05.dds
 8a5eac1538095083f413b08b3b0c90ac48d9b15d|UI/uiobj06.dds
 62e9afb1240e8862eff817620a2481d579bbad54|UI/uiobj07.dds
@@ -571,7 +571,7 @@ f598af6ba60cffd9a3208d299f3f29006809337b|data/db/T_RaceGroup.ini
 ac108e9f1298e136449e28dc144bdda096feeed8|data/db/T_RecommendEvents.ini
 f419f47b51381fc2b132558255826a42579fd5cc|data/db/T_RideCombo.ini
 7ceb0253234fb36478b514b0c5cfc82d280ebbf2|data/db/T_Spell.ini
-901f2f1f54d7ce3e0261ee330e09bfaaf3298e1c|data/db/T_TextIndex.ini
+112b0bbc2f6f9feaf94242b93688224bc56d654f|data/db/T_TextIndex.ini
 c59d8b890591cc429a435377674a8a9d16681deb|data/db/T_Title.ini
 059a1e808ce65ea8062419cd868988a43e3bbff0|data/db/T_VIP.ini
 311a92b8a22b1a3d2a6416c611e6764449dce46c|data/shader/Bloom.fxo
