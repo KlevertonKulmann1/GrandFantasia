@@ -409,7 +409,7 @@ void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& out
             if (selfIdx >= 0) {
                 for (std::ptrdiff_t k = selfIdx + 1; k < count; ++k) {
                     uint8_t* win = vecBegin[k];
-                    if (!gf::IsValidPtr(win) || gf::IsPermanentHudDialog(win)) continue;
+                    if (!gf::IsValidPtr(win) || gf::IsTransparentHudOverlay(win)) continue;
                     AddOccludingWindowRoot(gf::GetBaseWndRoot(win), selfRoot, desktopRoot, vpW, vpH, outOccluders);
                 }
             }
@@ -423,7 +423,7 @@ void CollectOccludingRectsAbove(uint8_t* selfRoot, std::vector<gf::RectI32>& out
         if (count > 0 && count <= 256) {
             for (std::ptrdiff_t k = 0; k < count; ++k) {
                 uint8_t* win = ovBegin[k];
-                if (!gf::IsValidPtr(win) || gf::IsPermanentHudDialog(win)) continue;
+                if (!gf::IsValidPtr(win) || gf::IsTransparentHudOverlay(win)) continue;
                 AddOccludingWindowRoot(gf::GetBaseWndRoot(win), selfRoot, desktopRoot, vpW, vpH, outOccluders);
             }
         }
