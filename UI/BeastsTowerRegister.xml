@@ -2,8 +2,8 @@
 <Root_Node UI_File_Name="BeastsTowerRegister.xml" Texture_Path="" Screen_X="1024" Screen_Y="768">
     <Style Style="65536" />
     <BaseWndProperty WindowID="1" WindowText="" WindowLeft="0" WindowTop="0" WindowHeight="678" WindowWidth="448" Visible="1" FixSize="0" Drag="0" Drop="0">
-        <BackGroundMap BGmap="uiobj17.dds">
-            <NorUV NorUVLeft="3" NorUVTop="2" NorUVWidth="678" NorUVHeight="448" />
+        <BackGroundMap BGmap="BeastsTowerWide.dds">
+            <NorUV NorUVLeft="0" NorUVTop="0" NorUVWidth="678" NorUVHeight="448" />
         </BackGroundMap>
         <Container_Node Child_Cnt="112">
             <Style ParentNode="1" CtrlType="268435456" />
@@ -37,39 +37,39 @@
                 </PictureNode>
             </BaseWndProperty>
             <Style ParentNode="1" CtrlType="131072" />
-            <BaseWndProperty WindowID="101" WindowText="101" WindowLeft="67" WindowTop="33" WindowHeight="64" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
-                <BackGroundMap BGmap="main.dds">
-                    <NorUV NorUVLeft="880" NorUVTop="196" NorUVWidth="64" NorUVHeight="18" />
+            <BaseWndProperty WindowID="101" WindowText="101" WindowLeft="188" WindowTop="33" WindowHeight="130" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+                <BackGroundMap BGmap="BeastsTowerWide.dds">
+                    <NorUV NorUVLeft="200" NorUVTop="452" NorUVWidth="130" NorUVHeight="18" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="10" FontColor="16777215" FontStyle="1" />
                 <ButtonNode BtnState="0">
-                    <FocusUV FocusUVLeft="880" FocusUVTop="244" FocusUVWidth="64" FocusUVHeight="18" />
-                    <DownUV DownUVLeft="880" DownUVTop="196" DownUVWidth="64" DownUVHeight="18" />
-                    <DisableUV DisableUVLeft="880" DisableUVTop="196" DisableUVWidth="64" DisableUVHeight="66" />
+                    <FocusUV FocusUVLeft="200" FocusUVTop="472" FocusUVWidth="130" FocusUVHeight="18" />
+                    <DownUV DownUVLeft="200" DownUVTop="452" DownUVWidth="130" DownUVHeight="18" />
+                    <DisableUV DisableUVLeft="200" DisableUVTop="452" DisableUVWidth="130" DisableUVHeight="18" />
                 </ButtonNode>
             </BaseWndProperty>
             <Style ParentNode="1" CtrlType="131072" />
-            <BaseWndProperty WindowID="102" WindowText="102" WindowLeft="12" WindowTop="33" WindowHeight="64" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
-                <BackGroundMap BGmap="main.dds">
-                    <NorUV NorUVLeft="880" NorUVTop="196" NorUVWidth="64" NorUVHeight="18" />
+            <BaseWndProperty WindowID="102" WindowText="102" WindowLeft="12" WindowTop="33" WindowHeight="176" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+                <BackGroundMap BGmap="BeastsTowerWide.dds">
+                    <NorUV NorUVLeft="0" NorUVTop="452" NorUVWidth="176" NorUVHeight="18" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="10" FontColor="16777215" FontStyle="1" />
                 <ButtonNode BtnState="0">
-                    <FocusUV FocusUVLeft="880" FocusUVTop="244" FocusUVWidth="64" FocusUVHeight="18" />
-                    <DownUV DownUVLeft="880" DownUVTop="196" DownUVWidth="64" DownUVHeight="18" />
-                    <DisableUV DisableUVLeft="880" DisableUVTop="196" DisableUVWidth="64" DisableUVHeight="66" />
+                    <FocusUV FocusUVLeft="0" FocusUVTop="472" FocusUVWidth="176" FocusUVHeight="18" />
+                    <DownUV DownUVLeft="0" DownUVTop="452" DownUVWidth="176" DownUVHeight="18" />
+                    <DisableUV DisableUVLeft="0" DisableUVTop="452" DisableUVWidth="176" DisableUVHeight="18" />
                 </ButtonNode>
             </BaseWndProperty>
             <Style ParentNode="1" CtrlType="131072" />
-            <BaseWndProperty WindowID="100" WindowText="100" WindowLeft="12" WindowTop="33" WindowHeight="64" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
-                <BackGroundMap BGmap="main.dds">
-                    <NorUV NorUVLeft="880" NorUVTop="244" NorUVWidth="64" NorUVHeight="18" />
+            <BaseWndProperty WindowID="100" WindowText="100" WindowLeft="12" WindowTop="33" WindowHeight="176" WindowWidth="18" Visible="1" FixSize="0" Drag="0" Drop="0">
+                <BackGroundMap BGmap="BeastsTowerWide.dds">
+                    <NorUV NorUVLeft="0" NorUVTop="472" NorUVWidth="176" NorUVHeight="18" />
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="細明體" FontSize="10" FontColor="16777215" FontStyle="1" />
                 <ButtonNode BtnState="0">
-                    <FocusUV FocusUVLeft="880" FocusUVTop="196" FocusUVWidth="64" FocusUVHeight="18" />
-                    <DownUV DownUVLeft="880" DownUVTop="244" DownUVWidth="64" DownUVHeight="18" />
-                    <DisableUV DisableUVLeft="880" DisableUVTop="196" DisableUVWidth="64" DisableUVHeight="18" />
+                    <FocusUV FocusUVLeft="0" FocusUVTop="452" FocusUVWidth="176" FocusUVHeight="18" />
+                    <DownUV DownUVLeft="0" DownUVTop="472" DownUVWidth="176" DownUVHeight="18" />
+                    <DisableUV DisableUVLeft="0" DisableUVTop="472" DisableUVWidth="176" DisableUVHeight="18" />
                 </ButtonNode>
             </BaseWndProperty>
             <Style ParentNode="1" CtrlType="33554432" />
