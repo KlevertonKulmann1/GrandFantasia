@@ -1,6 +1,6 @@
-#VERSION=v1.0.80
-#COMMIT=93062c9
-#MANIFEST_SHA=0ad81aac39b8
+#VERSION=v1.0.81
+#COMMIT=70d71af
+#MANIFEST_SHA=caa7da66495e
 #FILES=597
 113fcbca790c5ddb860eeacf101b4f9e1300e866|ACDC.dat
 2f2e09bdfc05ba2e012e8a125cfcd179364d79d2|ALAudio.dll
@@ -515,7 +515,7 @@ bfd3f10100c79492ad98605b5566b030d5bbf74c|data/Translate/T_ElfTeamFight.ini
 2b64f3bccc8db661b0dd535b373b90f4e0eb0b84|data/Translate/T_ElfTrain.ini
 57f8b7f7a5d457677c701e23f86c3b791789b2c0|data/Translate/T_ElftabletAbility.ini
 d7709d51e486072f16e294f984ecd5c0bd76616b|data/Translate/T_ElftabletCombo.ini
-a91862d67961e07a7a6ad5e39c7a7e5750705d9e|data/Translate/T_Enchant.ini
+d005378935906b621ecea0931890d2ce9c16f04e|data/Translate/T_Enchant.ini
 3a93ce32539c8fc39f608e36d2ec5f37fd58f6f1|data/Translate/T_EquipSet.ini
 5eaade093634ca2ef4150c5b9ed7ac9c7e209d9e|data/Translate/T_Exam.ini
 ec23fcdcde95859e2839b6bb04b131e1a3c6fd3f|data/Translate/T_FamilyTree.ini
