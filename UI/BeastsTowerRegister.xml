@@ -67,7 +67,7 @@
                 </BackGroundMap>
                 <BaseCtrlProperty Tips="" FontFace="²Ó©úÅé" FontSize="10" FontColor="16777215" FontStyle="1" />
                 <ButtonNode BtnState="0">
-                    <FocusUV FocusUVLeft="0" FocusUVTop="452" FocusUVWidth="176" FocusUVHeight="18" />
+                    <FocusUV FocusUVLeft="0" FocusUVTop="472" FocusUVWidth="176" FocusUVHeight="18" />
                     <DownUV DownUVLeft="0" DownUVTop="472" DownUVWidth="176" DownUVHeight="18" />
                     <DisableUV DisableUVLeft="0" DisableUVTop="472" DisableUVWidth="176" DisableUVHeight="18" />
                 </ButtonNode>
